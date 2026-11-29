@@ -1,1 +1,4 @@
-// Will run the coding agent that explores an app and records what it finds into the map.
+export { type BuiltApp, build } from "./build.js";
+export { findApp, type IosApp } from "./find-app.js";
+export { openApp, type RunningApp } from "./running-app.js";
+export { SIMULATOR_NAME } from "./simulator.js";
