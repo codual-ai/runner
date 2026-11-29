@@ -12,6 +12,11 @@ import * as simulator from "./simulator.js";
 export interface RunningApp {
   app: IosApp;
   bundleId: string;
+  /**
+   * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
+   * couldn't be taken.
+   */
+  launchScreenshot: Uint8Array | undefined;
   /** Writes a PNG of the screen to `file`, once the screen has settled. */
   screenshot(file: string): Promise<void>;
   /** The accessibility tree of what is on screen. */
@@ -60,6 +65,8 @@ export async function openApp(folder: string, { signal }: OpenOptions = {}): Pro
     const [built, testPlan] = await bothBuilt(build(app, signal), buildHelper(signal));
     await simulator.boot(udid, signal);
     await simulator.installAndLaunch(udid, built, signal);
+    // Before the helper starts, which takes long enough for a launch screen to be gone.
+    const launchScreenshot = await captureScreen(udid, signal).catch(() => undefined);
     const started = await startHelper(testPlan, udid, built.bundleId, signal);
     helper = started;
     const describeScreen = async () => compactScreen(await started.describe());
@@ -73,6 +80,7 @@ export async function openApp(folder: string, { signal }: OpenOptions = {}): Pro
     return {
       app,
       bundleId: built.bundleId,
+      launchScreenshot,
       screenshot,
       describeScreen,
       tap: (x, y) => started.tap(x, y),
