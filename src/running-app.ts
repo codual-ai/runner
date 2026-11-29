@@ -1,8 +1,10 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { build, cacheDir } from "./build.js";
+import { type BuiltApp, build, cacheDir } from "./build.js";
 import { findApp, type IosApp } from "./find-app.js";
+import { buildHelper, type Helper, startHelper } from "./helper.js";
 import { lockSimulator } from "./lock.js";
+import { compactScreen, elementCenter, type ScreenElement } from "./screen.js";
 import { settledCapture } from "./settle.js";
 import * as simulator from "./simulator.js";
 
@@ -12,7 +14,13 @@ export interface RunningApp {
   bundleId: string;
   /** Writes a PNG of the screen to `file`, once the screen has settled. */
   screenshot(file: string): Promise<void>;
-  /** Shuts the simulator down and lets the next run use it; the simulator is kept. Runs once, however often called. */
+  /** The accessibility tree of what is on screen. */
+  describeScreen(): Promise<ScreenElement[]>;
+  /** Taps a point on screen, in points from the top left. */
+  tap(x: number, y: number): Promise<void>;
+  /** Taps the one element whose accessibility id or label is `target`. */
+  tapElement(target: string): Promise<void>;
+  /** Stops the helper, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
   close(): Promise<void>;
 }
 
@@ -28,27 +36,54 @@ export async function openApp(folder: string, { signal }: OpenOptions = {}): Pro
     await release();
     throw error;
   });
-  const close = runOnce(async () => {
+  const shutdownAndRelease = async () => {
     try {
       await simulator.shutdown(udid);
     } finally {
       await release();
     }
+  };
+  let helper: Helper | undefined;
+  const close = runOnce(async () => {
+    try {
+      await helper?.stop();
+    } finally {
+      await shutdownAndRelease();
+    }
   });
   try {
     const app = await findApp(folder);
-    const built = await build(app, signal);
+    const [built, testPlan] = await bothBuilt(build(app, signal), buildHelper(signal));
     await simulator.boot(udid, signal);
     await simulator.installAndLaunch(udid, built, signal);
+    const started = await startHelper(testPlan, udid, built.bundleId, signal);
+    helper = started;
+    const describeScreen = async () => compactScreen(await started.describe());
     const screenshot = async (file: string) => {
       await writeFile(file, await settledCapture(() => captureScreen(udid, signal), signal));
     };
-    return { app, bundleId: built.bundleId, screenshot, close };
+    const tapElement = async (target: string) => {
+      const { x, y } = elementCenter(await describeScreen(), target);
+      await started.tap(x, y);
+    };
+    const tap = (x: number, y: number) => started.tap(x, y);
+    return { app, bundleId: built.bundleId, screenshot, describeScreen, tap, tapElement, close };
   } catch (error) {
     // The step that failed says more than a cleanup that failed after it.
     await close().catch(() => undefined);
     throw error;
   }
+}
+
+/** Both builds, settled before either failure is thrown, so no build is still writing once the lock is let go. */
+async function bothBuilt(
+  app: Promise<BuiltApp>,
+  helperTestPlan: Promise<string>,
+): Promise<[BuiltApp, string]> {
+  const [appResult, helperResult] = await Promise.allSettled([app, helperTestPlan]);
+  if (appResult.status === "rejected") throw appResult.reason;
+  if (helperResult.status === "rejected") throw helperResult.reason;
+  return [appResult.value, helperResult.value];
 }
 
 async function captureScreen(udid: string, signal?: AbortSignal): Promise<Uint8Array> {

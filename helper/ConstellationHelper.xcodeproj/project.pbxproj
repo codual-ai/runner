@@ -1,0 +1,93 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		C0DA10000000000000000001 = {
+			isa = PBXProject;
+			buildConfigurationList = C0DA10000000000000000002;
+			mainGroup = C0DA10000000000000000003;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C0DA10000000000000000003;
+			targets = (
+				C0DA10000000000000000004,
+			);
+		};
+		C0DA10000000000000000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DA10000000000000000005,
+			);
+			defaultConfigurationName = Debug;
+		};
+		C0DA10000000000000000005 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C0DA10000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				C0DA10000000000000000006,
+				C0DA10000000000000000007,
+			);
+			sourceTree = "<group>";
+		};
+		C0DA10000000000000000006 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ConstellationHelper;
+			sourceTree = "<group>";
+		};
+		C0DA10000000000000000007 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = ConstellationHelper.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C0DA10000000000000000004 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DA10000000000000000008;
+			buildPhases = (
+				C0DA10000000000000000009,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DA10000000000000000006,
+			);
+			name = ConstellationHelper;
+			productName = ConstellationHelper;
+			productReference = C0DA10000000000000000007;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		C0DA10000000000000000008 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DA1000000000000000000A,
+			);
+			defaultConfigurationName = Debug;
+		};
+		C0DA1000000000000000000A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.codual.constellation.helper;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		C0DA10000000000000000009 = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+	};
+	rootObject = C0DA10000000000000000001;
+}

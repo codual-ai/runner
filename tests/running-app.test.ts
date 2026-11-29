@@ -1,13 +1,27 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lockSimulator } from "../src/lock.js";
 import { openApp } from "../src/running-app.js";
 import { SIMULATOR_NAME } from "../src/simulator.js";
 import { type FakeReply, fakeTools, tempFolder } from "./helpers/fake-tools.js";
 
+// The UI-test helper needs Xcode and a simulator; here it stands still and records whether it was stopped.
+const stopHelper = vi.fn(async () => undefined);
+const buildHelper = vi.fn(async () => "Helper.xctestrun");
+vi.mock("../src/helper.js", () => ({
+  buildHelper: () => buildHelper(),
+  startHelper: async () => ({
+    describe: async () => undefined,
+    tap: async () => undefined,
+    stop: stopHelper,
+  }),
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
+  stopHelper.mockReset();
 });
 
 const MINE = { udid: "MINE", name: SIMULATOR_NAME, state: "Booted", isAvailable: true };
@@ -57,6 +71,34 @@ describe("openApp", () => {
     await expect(lockSimulator(cache)).rejects.toThrow(/Another Constellation run/);
     await Promise.all([running.close(), running.close()]);
     expect(shutdowns(await calls())).toBe(1);
+    await (await lockSimulator(cache))();
+  });
+
+  it("still shuts down and frees the simulator when stopping the helper fails", async () => {
+    const { folder, cache } = await setUp();
+    const calls = await fakeTools(APP_REPLIES);
+    stopHelper.mockRejectedValueOnce(new Error("The helper hung."));
+    const running = await openApp(folder);
+    await expect(running.close()).rejects.toThrow("The helper hung.");
+    expect(stopHelper).toHaveBeenCalledOnce();
+    expect(shutdowns(await calls())).toBe(1);
+    await (await lockSimulator(cache))();
+  });
+
+  it("lets the helper's build finish before freeing the simulator when the app's build fails", async () => {
+    const { folder, cache } = await setUp();
+    await fakeTools([
+      ...APP_REPLIES,
+      { call: ["xcodebuild", "build"], stderr: "error: no Swift\n", exitCode: 65 },
+    ]);
+    let isHelperBuilt = false;
+    buildHelper.mockImplementationOnce(async () => {
+      await delay(200);
+      isHelperBuilt = true;
+      return "Helper.xctestrun";
+    });
+    await expect(openApp(folder)).rejects.toThrow("error: no Swift");
+    expect(isHelperBuilt).toBe(true);
     await (await lockSimulator(cache))();
   });
 });

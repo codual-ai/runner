@@ -10,13 +10,16 @@ const TEN_MINUTES_MS = 600_000;
 
 describe.skipIf(APP_FOLDER === undefined)("a real app on the simulator", () => {
   it(
-    "opens and takes a screenshot",
+    "opens, describes its screen, taps and takes a screenshot",
     async () => {
       const running = await openApp(APP_FOLDER ?? "");
       try {
+        const [first] = await running.describeScreen();
+        expect(first?.role).toBe("application");
         const file = path.join(await tempFolder(), "screen.png");
         await running.screenshot(file);
         expect((await stat(file)).size).toBeGreaterThan(0);
+        await running.tap(1, 1);
       } finally {
         await running.close();
       }
