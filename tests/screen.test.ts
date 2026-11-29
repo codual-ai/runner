@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compactScreen, elementCenter, formatScreen } from "../src/screen.js";
+import {
+  centerOf,
+  compactScreen,
+  elementName,
+  findElement,
+  formatScreen,
+  type ScreenElement,
+} from "../src/screen.js";
 
 type Node = Parameters<typeof compactScreen>[0];
 const node = (type: number, label: string, frame: Node["frame"], children: Node[] = []): Node => ({
@@ -34,13 +41,43 @@ describe("the screen", () => {
   });
 
   it("finds the center of the one element with an id or label", () => {
-    expect(elementCenter(compactScreen(SCREEN), "skip")).toEqual({ x: 352.5, y: 82.5 });
-    expect(elementCenter(compactScreen(SCREEN), "Today")).toEqual({ x: 162, y: 146 });
+    expect(centerOf(findElement(compactScreen(SCREEN), "skip"))).toEqual({ x: 352.5, y: 82.5 });
+    expect(centerOf(findElement(compactScreen(SCREEN), "Today"))).toEqual({ x: 162, y: 146 });
   });
 
   it("refuses to tap an element that isn't there or isn't the only one", () => {
     const twice = node(2, "", [0, 0, 393, 852], [SKIP, SKIP]);
-    expect(() => elementCenter(compactScreen(SCREEN), "Done")).toThrow(/Nothing on screen/);
-    expect(() => elementCenter(compactScreen(twice), "Skip")).toThrow(/2 elements/);
+    expect(() => findElement(compactScreen(SCREEN), "Done")).toThrow(/Nothing on screen/);
+    expect(() => findElement(compactScreen(twice), "Skip")).toThrow(/2 elements/);
+  });
+
+  it("finds an element by its name too, and takes a button rather than its own text", () => {
+    const text = (label: string): ScreenElement => ({
+      role: "text",
+      label,
+      frame: [0, 0, 1, 1],
+      children: [],
+    });
+    const join: ScreenElement = {
+      role: "button",
+      label: "Join a table, Type a code.",
+      id: "join",
+      frame: [0, 0, 1, 1],
+      children: [text("Join a table"), text("Type a code.")],
+    };
+    for (const target of ["join", "Join a table, Type a code.", "Join a table"]) {
+      expect(findElement([join], target)).toBe(join);
+    }
+  });
+
+  it("names a control whose label joins its texts by its first text", () => {
+    const button = (label: string, first: string): ScreenElement => ({
+      role: "button",
+      label,
+      frame: [0, 0, 1, 1],
+      children: [{ role: "text", label: first, frame: [0, 0, 1, 1], children: [] }],
+    });
+    expect(elementName(button("Join a table, Type a code.", "Join a table"))).toBe("Join a table");
+    expect(elementName(button("Save, then exit", "Save it"))).toBe("Save, then exit");
   });
 });

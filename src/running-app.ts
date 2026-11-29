@@ -4,7 +4,7 @@ import { type BuiltApp, build, cacheDir } from "./build.js";
 import { findApp, type IosApp } from "./find-app.js";
 import { buildHelper, type Helper, startHelper } from "./helper.js";
 import { lockSimulator } from "./lock.js";
-import { compactScreen, elementCenter, type ScreenElement } from "./screen.js";
+import { centerOf, compactScreen, findElement, type Point, type ScreenElement } from "./screen.js";
 import { settledCapture } from "./settle.js";
 import * as simulator from "./simulator.js";
 
@@ -20,6 +20,10 @@ export interface RunningApp {
   tap(x: number, y: number): Promise<void>;
   /** Taps the one element whose accessibility id or label is `target`. */
   tapElement(target: string): Promise<void>;
+  /** Presses at `from` and drags to `to`, in points from the top left. */
+  swipe(from: Point, to: Point): Promise<void>;
+  /** Types into the focused field; fails when nothing has keyboard focus. */
+  typeText(text: string): Promise<void>;
   /** Stops the helper, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
   close(): Promise<void>;
 }
@@ -63,11 +67,20 @@ export async function openApp(folder: string, { signal }: OpenOptions = {}): Pro
       await writeFile(file, await settledCapture(() => captureScreen(udid, signal), signal));
     };
     const tapElement = async (target: string) => {
-      const { x, y } = elementCenter(await describeScreen(), target);
+      const { x, y } = centerOf(findElement(await describeScreen(), target));
       await started.tap(x, y);
     };
-    const tap = (x: number, y: number) => started.tap(x, y);
-    return { app, bundleId: built.bundleId, screenshot, describeScreen, tap, tapElement, close };
+    return {
+      app,
+      bundleId: built.bundleId,
+      screenshot,
+      describeScreen,
+      tap: (x, y) => started.tap(x, y),
+      tapElement,
+      swipe: (from, to) => started.swipe(from, to),
+      typeText: (text) => started.typeText(text),
+      close,
+    };
   } catch (error) {
     // The step that failed says more than a cleanup that failed after it.
     await close().catch(() => undefined);

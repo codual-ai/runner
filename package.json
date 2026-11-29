@@ -1,7 +1,7 @@
 {
   "name": "@codual/constellation-runner",
   "version": "0.0.0",
-  "description": "Runs a coding agent that explores an app and records what it finds into the Constellation map.",
+  "description": "Builds your iOS app and runs it on Constellation's own simulator: read the screen, tap, swipe and type.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codual-ai/constellation.git",

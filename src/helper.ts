@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { cacheDir, SIMULATOR_DESTINATION } from "./build.js";
 import { runTool } from "./run-tool.js";
-import { type HelperElement, helperElementSchema } from "./screen.js";
+import { type HelperElement, helperElementSchema, type Point } from "./screen.js";
 
 const PROJECT = fileURLToPath(new URL("../helper/ConstellationHelper.xcodeproj", import.meta.url));
 const buildFolder = () => path.join(cacheDir(), "helper");
@@ -25,12 +25,20 @@ const responseSchema = z.object({
   screen: helperElementSchema.optional(),
 });
 type Response = z.infer<typeof responseSchema>;
-type Request = { command: "describe" } | { command: "tap"; x: number; y: number } | { command: "stop" };
+type Request =
+  | { command: "describe" }
+  | { command: "tap"; x: number; y: number }
+  | { command: "swipe"; x: number; y: number; toX: number; toY: number }
+  | { command: "type"; text: string }
+  | { command: "stop" };
 
 /** Reads and taps the app on screen through a UI-test runner kept open between requests; one per simulator lock. */
 export interface Helper {
   describe(): Promise<HelperElement>;
   tap(x: number, y: number): Promise<void>;
+  swipe(from: Point, to: Point): Promise<void>;
+  /** Types into the focused field; fails when nothing has keyboard focus. */
+  typeText(text: string): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -79,6 +87,12 @@ export async function startHelper(
     },
     async tap(x, y) {
       await channel.send({ command: "tap", x, y });
+    },
+    async swipe(from, to) {
+      await channel.send({ command: "swipe", x: from.x, y: from.y, toX: to.x, toY: to.y });
+    },
+    async typeText(text) {
+      await channel.send({ command: "type", text });
     },
     async stop() {
       if (runner.pid !== undefined && runner.exitCode === null) {

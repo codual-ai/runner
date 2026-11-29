@@ -71,16 +71,44 @@ function describeElement(element: ScreenElement, depth: number): string {
 
 const quoted = (text: string | undefined) => (text === undefined ? undefined : JSON.stringify(text));
 
-/** The center of the one element whose id or label is `target`; refuses none or several. */
-export function elementCenter(elements: readonly ScreenElement[], target: string): { x: number; y: number } {
-  const matches = flatten(elements).filter((element) => element.id === target || element.label === target);
+/** A point on screen, in points from the top left. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * The one element whose id, label or name is `target`; refuses none or several. A match inside another, such as a
+ * button's own text, counts as that one.
+ */
+export function findElement(elements: readonly ScreenElement[], target: string): ScreenElement {
+  const isMatch = (element: ScreenElement) =>
+    element.id === target || element.label === target || elementName(element) === target;
+  const outermost = (list: readonly ScreenElement[]): ScreenElement[] =>
+    list.flatMap((element) => (isMatch(element) ? [element] : outermost(element.children)));
+  const matches = outermost(elements);
   const [only, ...others] = matches;
   if (only === undefined) throw new Error(`Nothing on screen has the id or label "${target}".`);
   if (others.length > 0)
     throw new Error(`${matches.length} elements have the id or label "${target}"; tap by position.`);
-  const [x, y, width, height] = only.frame;
+  return only;
+}
+
+/**
+ * How a person would name the element: its label, else its id. A control whose label joins its texts ("Join a
+ * table, Already have a code?") is named by its first text alone.
+ */
+export function elementName(element: ScreenElement): string {
+  const label = element.label ?? element.id ?? element.role;
+  const firstText = allElements(element.children).find((child) => child.role === "text")?.label;
+  return firstText !== undefined && label.startsWith(`${firstText}, `) ? firstText : label;
+}
+
+export function centerOf(element: ScreenElement): Point {
+  const [x, y, width, height] = element.frame;
   return { x: x + width / 2, y: y + height / 2 };
 }
 
-const flatten = (elements: readonly ScreenElement[]): ScreenElement[] =>
-  elements.flatMap((element) => [element, ...flatten(element.children)]);
+/** Every element on screen, each before its children. */
+export const allElements = (elements: readonly ScreenElement[]): ScreenElement[] =>
+  elements.flatMap((element) => [element, ...allElements(element.children)]);

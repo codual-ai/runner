@@ -5,6 +5,9 @@ private struct Request: Decodable {
   let command: String
   let x: Double?
   let y: Double?
+  let toX: Double?
+  let toY: Double?
+  let text: String?
 }
 
 private struct Element: Encodable {
@@ -70,18 +73,36 @@ final class ConstellationHelper: XCTestCase {
   }
 
   private func answer(_ request: Request, _ app: XCUIApplication) -> Response {
-    switch (request.command, request.x, request.y) {
-    case ("describe", _, _):
+    let done = Response(id: request.id, error: nil, screen: nil)
+    switch request.command {
+    case "describe":
       do {
         return Response(id: request.id, error: nil, screen: Element(try app.snapshot()))
       } catch {
         return Response(id: request.id, error: error.localizedDescription, screen: nil)
       }
-    case let ("tap", .some(x), .some(y)):
-      app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap()
-      return Response(id: request.id, error: nil, screen: nil)
+    case "tap":
+      guard let x = request.x, let y = request.y else { break }
+      point(app, x, y).tap()
+      return done
+    case "swipe":
+      guard let x = request.x, let y = request.y, let toX = request.toX, let toY = request.toY else { break }
+      point(app, x, y).press(forDuration: 0.05, thenDragTo: point(app, toX, toY))
+      return done
+    case "type":
+      guard let text = request.text else { break }
+      // Typing with nothing focused fails the test, which would end the helper.
+      let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true"))
+      if focused.count == 0 { return Response(id: request.id, error: "Nothing has keyboard focus.", screen: nil) }
+      app.typeText(text)
+      return done
     default:
-      return Response(id: request.id, error: "Unknown request \(request.command).", screen: nil)
+      break
     }
+    return Response(id: request.id, error: "Unknown request \(request.command).", screen: nil)
+  }
+
+  private func point(_ app: XCUIApplication, _ x: Double, _ y: Double) -> XCUICoordinate {
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
   }
 }
