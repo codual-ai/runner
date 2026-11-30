@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { supervised } from "./supervisor.js";
 
 const execFileAsync = promisify(execFile);
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
- * Runs a command line tool and returns what it printed. A failure names the tool and keeps its last words; a
- * timeout says so; an abort stops the tool and rejects with the signal's reason.
+ * Runs a command line tool under the supervisor and returns what it printed. A failure names the tool and keeps its
+ * last words; a timeout says so; an abort stops the tool and rejects with the signal's reason.
  */
 export async function runTool(
   tool: string,
@@ -14,24 +15,30 @@ export async function runTool(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<string> {
-  try {
-    const options = { maxBuffer: MAX_OUTPUT_BYTES, timeout: timeoutMs, killSignal: "SIGKILL" as const };
-    const { stdout } = await execFileAsync(
-      tool,
-      args,
-      signal === undefined ? options : { ...options, signal },
-    );
-    return stdout;
-  } catch (error) {
-    signal?.throwIfAborted();
-    const command = `${tool} ${args.slice(0, 2).join(" ")}`;
-    if (isTimeout(error))
-      throw new Error(`${command} timed out after ${duration(timeoutMs)}.`, { cause: error });
-    throw new Error(`${command} failed:\n${lastLines(error)}`, { cause: error });
-  }
+  signal?.throwIfAborted();
+  const supervisor = supervised(tool, args);
+  const running = execFileAsync(supervisor.command, supervisor.args, { maxBuffer: MAX_OUTPUT_BYTES });
+  // SIGTERM reaches the supervisor, which stops the tool's whole process group; the result waits until it has.
+  const stop = () => running.child.kill("SIGTERM");
+  let hasTimedOut = false;
+  const timer = setTimeout(() => {
+    hasTimedOut = true;
+    stop();
+  }, timeoutMs);
+  signal?.addEventListener("abort", stop, { once: true });
+  const result = await running.then(
+    ({ stdout }) => ({ ok: true as const, stdout }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  clearTimeout(timer);
+  signal?.removeEventListener("abort", stop);
+  signal?.throwIfAborted();
+  const command = `${tool} ${args.slice(0, 2).join(" ")}`;
+  // Checked apart from the result, since a tool may exit cleanly when told to stop.
+  if (hasTimedOut) throw new Error(`${command} timed out after ${duration(timeoutMs)}.`);
+  if (!result.ok) throw new Error(`${command} failed:\n${lastLines(result.error)}`, { cause: result.error });
+  return result.stdout;
 }
-
-const isTimeout = (error: unknown) => error instanceof Error && "killed" in error && error.killed === true;
 
 const duration = (milliseconds: number) =>
   milliseconds >= 60_000 ? `${milliseconds / 60_000} min` : `${milliseconds / 1000} s`;

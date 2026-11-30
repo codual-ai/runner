@@ -42,14 +42,14 @@
 		};
 		C0DA10000000000000000006 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = ConstellationHelper;
+			path = CodualRunnerHelper;
 			sourceTree = "<group>";
 		};
 		C0DA10000000000000000007 = {
 			isa = PBXFileReference;
 			explicitFileType = wrapper.cfbundle;
 			includeInIndex = 0;
-			path = ConstellationHelper.xctest;
+			path = CodualRunnerHelper.xctest;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		C0DA10000000000000000004 = {
@@ -61,8 +61,8 @@
 			fileSystemSynchronizedGroups = (
 				C0DA10000000000000000006,
 			);
-			name = ConstellationHelper;
-			productName = ConstellationHelper;
+			name = CodualRunnerHelper;
+			productName = CodualRunnerHelper;
 			productReference = C0DA10000000000000000007;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};

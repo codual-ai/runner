@@ -1,23 +1,30 @@
 import { randomUUID } from "node:crypto";
-import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const LOCK_FILE = "run.lock";
 const PID = /^\d+$/;
-export const BUSY_MESSAGE =
-  "Another Constellation run is using the simulator. Let it finish, then try again.";
+const RECLAIM_SUFFIX = ".reclaim";
+export const busyMessage = (toolName: string) =>
+  `Another ${toolName} run is using the simulator. Let it finish, then try again.`;
 
-/** Claims Constellation's simulator for this process, or fails while another live run holds it. Returns the release. */
-export async function lockSimulator(folder: string): Promise<() => Promise<void>> {
-  await mkdir(folder, { recursive: true });
-  const lock = path.join(folder, LOCK_FILE);
+/** Claims the tool's simulator for this process, or fails while another live run holds it. Returns the release. */
+export async function lockSimulator(lockFile: string, toolName: string): Promise<() => Promise<void>> {
+  const release = await tryLock(lockFile);
+  if (release === undefined) throw new Error(busyMessage(toolName));
+  return release;
+}
+
+/** Takes the lock file unless a live process holds it, reclaiming one a dead process left. Returns the release. */
+async function tryLock(lock: string): Promise<(() => Promise<void>) | undefined> {
+  await mkdir(path.dirname(lock), { recursive: true });
   const release = () => rm(lock, { force: true });
   if (await claim(lock)) return release;
   const owner = await readOwner(lock);
-  if (PID.test(owner) && isRunning(Number(owner))) throw new Error(BUSY_MESSAGE);
+  // Let go while we looked: only claiming again is safe, since a new holder may take it any moment.
+  if (owner === "") return (await claim(lock)) ? release : undefined;
+  if (PID.test(owner) && isRunning(Number(owner))) return undefined;
   await removeStaleLock(lock, owner);
-  if (await claim(lock)) return release;
-  throw new Error(BUSY_MESSAGE);
+  return (await claim(lock)) ? release : undefined;
 }
 
 /** Takes the lock if no one holds it. It appears with this process's id already in it, so no one reads it empty. */
@@ -35,18 +42,28 @@ async function claim(lock: string): Promise<boolean> {
   }
 }
 
-/** Moves the dead owner's lock aside; if another run took the lock in the meantime, puts theirs back. */
-async function removeStaleLock(lock: string, deadOwner: string): Promise<void> {
-  const aside = `${lock}.stale.${randomUUID()}`;
-  try {
-    await rename(lock, aside);
-  } catch (error) {
-    if (hasCode(error, "ENOENT")) return;
-    throw error;
+/**
+ * Removes the dead owner's lock while holding a second lock for reclaiming, so only one run reclaims at a time. A
+ * lock can only be replaced once removed, so if it still names the dead owner under that second lock, it is safe to
+ * remove; a live run's lock is never touched.
+ */
+export async function removeStaleLock(lock: string, deadOwner: string): Promise<void> {
+  const reclaiming = `${lock}${RECLAIM_SUFFIX}`;
+  if (!(await claim(reclaiming))) {
+    await removeIfAbandoned(reclaiming);
+    return;
   }
-  const moved = (await readFile(aside, "utf8")).trim();
-  if (moved !== deadOwner) await putBack(aside, lock);
-  await rm(aside, { force: true });
+  try {
+    if ((await readOwner(lock)) === deadOwner) await rm(lock, { force: true });
+  } finally {
+    await rm(reclaiming, { force: true });
+  }
+}
+
+/** A reclaim lock is only taken from a run that died mid-way; a live one, however slow, keeps it. */
+async function removeIfAbandoned(reclaiming: string): Promise<void> {
+  const owner = await readOwner(reclaiming);
+  if (PID.test(owner) && !isRunning(Number(owner))) await rm(reclaiming, { force: true });
 }
 
 /** Who holds the lock; empty if it was let go while we looked. */
@@ -56,15 +73,6 @@ async function readOwner(lock: string): Promise<string> {
   } catch (error) {
     if (hasCode(error, "ENOENT")) return "";
     throw error;
-  }
-}
-
-async function putBack(aside: string, lock: string): Promise<void> {
-  try {
-    await link(aside, lock);
-  } catch (error) {
-    // Someone claimed the lock again while it was aside; theirs stands.
-    if (!hasCode(error, "EEXIST")) throw error;
   }
 }
 

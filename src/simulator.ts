@@ -1,9 +1,10 @@
+import { readFile, rm } from "node:fs/promises";
+import path from "node:path";
 import { z } from "zod";
 import type { BuiltApp } from "./build.js";
 import { runTool } from "./run-tool.js";
+import { startTool, type ToolProcess } from "./tool-process.js";
 
-/** Constellation only ever boots, changes or shuts down the simulator with this name. */
-export const SIMULATOR_NAME = "Codual Constellation iPhone";
 const DEVICE_TYPE = "iPhone 16";
 
 // Booting a fresh simulator and first installs take minutes; a hung command still fails instead of waiting forever.
@@ -29,22 +30,23 @@ export type Runtime = z.infer<typeof runtimeSchema>;
 const simctl = (args: readonly string[], signal?: AbortSignal) =>
   runTool("xcrun", ["simctl", ...args], SIMCTL_TIMEOUT_MS, signal);
 
-/** The UDID of Constellation's own simulator, created the first time. */
-export async function ownSimulator(): Promise<string> {
-  const devices = await listDevices();
-  const existing = devices.find((device) => device.name === SIMULATOR_NAME && device.isAvailable);
+/** The UDID of the simulator named `name`, created the first time; no other simulator is ever changed. */
+export async function ownSimulator(name: string, signal?: AbortSignal): Promise<string> {
+  const devices = await listDevices(signal);
+  const existing = devices.find((device) => isNamed(device, name) && device.isAvailable);
   if (existing !== undefined) return existing.udid;
-  const { runtimes } = runtimesSchema.parse(JSON.parse(await simctl(["list", "runtimes", "-j"])));
+  const { runtimes } = runtimesSchema.parse(JSON.parse(await simctl(["list", "runtimes", "-j"], signal)));
   const sdkVersion = await runTool(
     "xcrun",
     ["--sdk", "iphonesimulator", "--show-sdk-version"],
     SDK_TIMEOUT_MS,
+    signal,
   );
   const runtime = pickRuntime(runtimes, sdkVersion.trim());
   const deviceType = runtime.supportedDeviceTypes.find((type) => type.name === DEVICE_TYPE);
   if (deviceType === undefined)
     throw new Error(`The iOS ${runtime.version} simulator has no ${DEVICE_TYPE}.`);
-  return (await simctl(["create", SIMULATOR_NAME, deviceType.identifier, runtime.identifier])).trim();
+  return (await simctl(["create", name, deviceType.identifier, runtime.identifier], signal)).trim();
 }
 
 /** The newest installed iOS runtime this Xcode can test on: one no newer than its SDK's major version. */
@@ -62,8 +64,11 @@ export function pickRuntime(runtimes: readonly Runtime[], sdkVersion: string): R
 
 const majorVersion = (version: string) => Number(version.split(".")[0]);
 
-async function listDevices() {
-  const { devices } = devicesSchema.parse(JSON.parse(await simctl(["list", "devices", "-j"])));
+/** Names differing only in case are one simulator, as runner names are. */
+const isNamed = (device: { name: string }, name: string) => device.name.toLowerCase() === name.toLowerCase();
+
+async function listDevices(signal?: AbortSignal) {
+  const { devices } = devicesSchema.parse(JSON.parse(await simctl(["list", "devices", "-j"], signal)));
   return Object.values(devices).flat();
 }
 
@@ -75,18 +80,53 @@ export async function boot(udid: string, signal?: AbortSignal): Promise<void> {
   await simctl(["status_bar", udid, "override", ...STATUS_BAR], signal);
 }
 
-export async function installAndLaunch(udid: string, app: BuiltApp, signal?: AbortSignal): Promise<void> {
+/** Brings the simulator up in the Simulator app, so a person can watch or try the app by hand. */
+export async function show(udid: string, signal?: AbortSignal): Promise<void> {
+  await runTool("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid], SDK_TIMEOUT_MS, signal);
+}
+
+export async function install(udid: string, app: BuiltApp, signal?: AbortSignal): Promise<void> {
   await simctl(["install", udid, app.appPath], signal);
-  await simctl(["launch", "--terminate-running-process", udid, app.bundleId], signal);
 }
 
-/** Writes a PNG of the simulator's screen to `file`. */
-export async function screenshot(udid: string, file: string, signal?: AbortSignal): Promise<void> {
-  await simctl(["io", udid, "screenshot", "--type=png", file], signal);
+/** Launches the app, quitting a copy already running, and returns once it has started. */
+export async function launch(udid: string, bundleId: string, signal?: AbortSignal): Promise<void> {
+  await simctl(["launch", "--terminate-running-process", udid, bundleId], signal);
 }
 
-/** Shuts the simulator down, but only if it is booted and still has Constellation's name. */
-export async function shutdown(udid: string): Promise<void> {
+/**
+ * Launches the app like `launch`, then passes on each line it prints, to stdout or stderr, until it exits or is
+ * stopped. simctl's first line names the app's process.
+ */
+export function launchWithOutput(
+  udid: string,
+  bundleId: string,
+  onLine: (line: string) => void,
+): ToolProcess {
+  // A pseudo-terminal makes the app's output line-buffered, so lines arrive as they're printed.
+  const args = ["simctl", "launch", "--console-pty", "--terminate-running-process", udid, bundleId];
+  return startTool("xcrun", args, onLine);
+}
+
+/** Quits the app; fails when it isn't running. */
+export async function terminate(udid: string, bundleId: string): Promise<void> {
+  await simctl(["terminate", udid, bundleId]);
+}
+
+/** A PNG of the simulator's screen, through a file in `folder` that is removed after. */
+export async function captureScreen(udid: string, folder: string, signal?: AbortSignal): Promise<Uint8Array> {
+  const file = path.join(folder, `capture-${process.pid}.png`);
+  try {
+    await simctl(["io", udid, "screenshot", "--type=png", file], signal);
+    return await readFile(file);
+  } finally {
+    await rm(file, { force: true });
+  }
+}
+
+/** Shuts the simulator down, but only if it is booted and still named `name`. */
+export async function shutdown(udid: string, name: string): Promise<void> {
   const device = (await listDevices()).find((candidate) => candidate.udid === udid);
-  if (device?.name === SIMULATOR_NAME && device.state === "Booted") await simctl(["shutdown", udid]);
+  if (device !== undefined && isNamed(device, name) && device.state === "Booted")
+    await simctl(["shutdown", udid]);
 }

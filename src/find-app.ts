@@ -17,10 +17,10 @@ const listSchema = z.union([
 ]);
 
 /** Finds the app in `folder`: its one workspace (or else its one project), and the scheme to build. */
-export async function findApp(folder: string): Promise<IosApp> {
+export async function findApp(folder: string, signal?: AbortSignal): Promise<IosApp> {
   const container = await findContainer(folder);
   const listed = listSchema.parse(
-    JSON.parse(await runTool("xcodebuild", listArgs(container), LIST_TIMEOUT_MS)),
+    JSON.parse(await runTool("xcodebuild", listArgs(container), LIST_TIMEOUT_MS, signal)),
   );
   const schemes = "project" in listed ? listed.project.schemes : listed.workspace.schemes;
   return { folder, container, scheme: pickScheme(schemes, path.parse(container.path).name) };

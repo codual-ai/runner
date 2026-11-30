@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ownSimulator, pickRuntime, type Runtime, SIMULATOR_NAME, shutdown } from "../src/simulator.js";
-import { fakeTools } from "./helpers/fake-tools.js";
+import { ownSimulator, pickRuntime, type Runtime, shutdown } from "../src/simulator.js";
+import { devicesReply, fakeTools, TEST_SIMULATOR } from "./helpers/fake-tools.js";
 
 const runtime = (version: string, isAvailable = true): Runtime => ({
   identifier: `SimRuntime.iOS-${version}`,
@@ -10,20 +10,17 @@ const runtime = (version: string, isAvailable = true): Runtime => ({
   supportedDeviceTypes: [{ name: "iPhone 16", identifier: "type.iPhone-16" }],
 });
 const RUNTIMES = [runtime("18.6"), runtime("18.10"), runtime("18.12", false), runtime("26.0")];
-const SOMEONE_ELSES = { udid: "OTHER", name: "Codual iPhone 16", state: "Booted", isAvailable: true };
+const SIMULATOR_NAME = TEST_SIMULATOR.name;
+const SOMEONE_ELSES = { ...TEST_SIMULATOR, udid: "OTHER", name: "Codual iPhone 16" };
 
-const devicesReply = (...devices: (typeof SOMEONE_ELSES)[]) => ({
-  call: ["xcrun", "simctl", "list", "devices"],
-  stdout: JSON.stringify({ devices: { "SimRuntime.iOS-18-6": devices } }),
-});
 const touches = (calls: string[][], udid: string) => calls.some((call) => call.includes(udid));
 
-describe("Constellation's own simulator", () => {
+describe("the runner's own simulator", () => {
   it("reuses the simulator with its name", async () => {
     const calls = await fakeTools([
       devicesReply(SOMEONE_ELSES, { ...SOMEONE_ELSES, udid: "MINE", name: SIMULATOR_NAME }),
     ]);
-    expect(await ownSimulator()).toBe("MINE");
+    expect(await ownSimulator(SIMULATOR_NAME)).toBe("MINE");
     expect((await calls()).some((call) => call[2] === "create")).toBe(false);
   });
 
@@ -39,7 +36,7 @@ describe("Constellation's own simulator", () => {
       { call: ["xcrun", "--sdk"], stdout: "18.5\n" },
       { call: ["xcrun", "simctl", "create"], stdout: "NEW\n" },
     ]);
-    expect(await ownSimulator()).toBe("NEW");
+    expect(await ownSimulator(SIMULATOR_NAME)).toBe("NEW");
     expect(await calls()).toContainEqual([
       "xcrun",
       "simctl",
@@ -55,9 +52,9 @@ describe("Constellation's own simulator", () => {
     const calls = await fakeTools([
       devicesReply(SOMEONE_ELSES, { ...SOMEONE_ELSES, udid: "MINE", name: SIMULATOR_NAME }),
     ]);
-    await shutdown(SOMEONE_ELSES.udid);
+    await shutdown(SOMEONE_ELSES.udid, SIMULATOR_NAME);
     expect((await calls()).some((call) => call[2] === "shutdown")).toBe(false);
-    await shutdown("MINE");
+    await shutdown("MINE", SIMULATOR_NAME);
     expect(await calls()).toContainEqual(["xcrun", "simctl", "shutdown", "MINE"]);
   });
 });

@@ -45,12 +45,12 @@ private func isRunning(_ pid: pid_t) -> Bool {
 
 /// Serves the runner's requests against the app under exploration until it asks to stop, the process that started
 /// it is gone, or it has been idle too long.
-final class ConstellationHelper: XCTestCase {
+final class CodualRunnerHelper: XCTestCase {
   func testServe() throws {
     let environment = ProcessInfo.processInfo.environment
-    let folder = URL(fileURLWithPath: try XCTUnwrap(environment["CONSTELLATION_HELPER_DIR"]))
-    let app = XCUIApplication(bundleIdentifier: try XCTUnwrap(environment["CONSTELLATION_BUNDLE_ID"]))
-    let parent = try XCTUnwrap(pid_t(environment["CONSTELLATION_PARENT_PID"] ?? ""))
+    let folder = URL(fileURLWithPath: try XCTUnwrap(environment["CODUAL_RUNNER_HELPER_DIR"]))
+    let app = XCUIApplication(bundleIdentifier: try XCTUnwrap(environment["CODUAL_RUNNER_BUNDLE_ID"]))
+    let parent = try XCTUnwrap(pid_t(environment["CODUAL_RUNNER_PARENT_PID"] ?? ""))
     var lastId = -1
     var lastRequestAt = Date()
     while isRunning(parent) && Date().timeIntervalSince(lastRequestAt) < idleLimit {

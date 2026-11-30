@@ -1,10 +1,12 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { builtApp, cacheDir, derivedDataFor, targetArgs } from "../src/build.js";
+import { builtApp, derivedDataFor, targetArgs } from "../src/build.js";
 import { findApp, pickScheme } from "../src/find-app.js";
 import { runTool } from "../src/run-tool.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
+
+const CACHE = "/caches/codual-test";
 
 async function appFolder(...containers: string[]): Promise<string> {
   const folder = await tempFolder();
@@ -50,20 +52,20 @@ describe("pickScheme", () => {
 });
 
 describe("build", () => {
-  it("builds for the simulator into the app's own folder in Constellation's cache", async () => {
+  it("builds for the simulator into the app's own folder in the runner's cache", async () => {
     const folder = await appFolder("Habits.xcodeproj");
     await fakeTools([listReply("project", ["Habits"])]);
-    const derivedData = derivedDataFor(folder);
+    const derivedData = derivedDataFor(CACHE, folder);
     const project = path.join(folder, "Habits.xcodeproj");
     expect(targetArgs(await findApp(folder), derivedData).join(" ")).toBe(
       `-project ${project} -scheme Habits -configuration Debug -destination generic/platform=iOS Simulator -derivedDataPath ${derivedData}`,
     );
-    expect(path.dirname(derivedData)).toBe(path.join(cacheDir(), "builds"));
+    expect(path.dirname(derivedData)).toBe(path.join(CACHE, "builds"));
   });
 
   it("reuses one build folder per app folder, even for two apps with the same name", () => {
-    expect(derivedDataFor("/work/a/Habits")).toBe(derivedDataFor("/work/a/Habits/"));
-    expect(derivedDataFor("/work/a/Habits")).not.toBe(derivedDataFor("/work/b/Habits"));
+    expect(derivedDataFor(CACHE, "/work/a/Habits")).toBe(derivedDataFor(CACHE, "/work/a/Habits/"));
+    expect(derivedDataFor(CACHE, "/work/a/Habits")).not.toBe(derivedDataFor(CACHE, "/work/b/Habits"));
   });
 });
 

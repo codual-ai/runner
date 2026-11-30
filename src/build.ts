@@ -1,13 +1,9 @@
 import { createHash } from "node:crypto";
-import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import type { IosApp } from "./find-app.js";
 import { runTool } from "./run-tool.js";
 
-/** Constellation's own cache; builds stay here between runs so the next build is incremental. */
-export const cacheDir = () =>
-  process.env.CONSTELLATION_CACHE_DIR || path.join(homedir(), "Library", "Caches", "codual-constellation");
 export const SIMULATOR_DESTINATION = "generic/platform=iOS Simulator";
 
 const BUILD_TIMEOUT_MS = 30 * 60_000;
@@ -30,9 +26,9 @@ export interface BuiltApp {
   bundleId: string;
 }
 
-/** Builds the app for the simulator into its own folder in Constellation's cache. */
-export async function build(app: IosApp, signal?: AbortSignal): Promise<BuiltApp> {
-  const target = targetArgs(app, derivedDataFor(app.folder));
+/** Builds the app for the simulator into its own folder in `cacheDir`, kept so the next build is incremental. */
+export async function build(app: IosApp, cacheDir: string, signal?: AbortSignal): Promise<BuiltApp> {
+  const target = targetArgs(app, derivedDataFor(cacheDir, app.folder));
   await runTool("xcodebuild", ["build", ...target, "-quiet"], BUILD_TIMEOUT_MS, signal);
   const settingsText = await runTool(
     "xcodebuild",
@@ -59,10 +55,10 @@ export function targetArgs(app: IosApp, derivedData: string): string[] {
 }
 
 /** One build folder per app folder, named so two apps called the same never share it. */
-export function derivedDataFor(folder: string): string {
+export function derivedDataFor(cacheDir: string, folder: string): string {
   const absolute = path.resolve(folder);
   const digest = createHash("sha256").update(absolute).digest("hex").slice(0, FOLDER_DIGEST_LENGTH);
-  return path.join(cacheDir(), "builds", `${path.basename(absolute)}-${digest}`);
+  return path.join(cacheDir, "builds", `${path.basename(absolute)}-${digest}`);
 }
 
 /** The one app the scheme builds, read from its build settings rather than whatever the folder holds. */

@@ -60,3 +60,17 @@ export async function fakeTools(replies: readonly FakeReply[]): Promise<() => Pr
       .map((line) => JSON.parse(line));
   };
 }
+
+/** The runner's own simulator in tests, as `simctl list devices` shows it. */
+export const TEST_SIMULATOR = {
+  udid: "MINE",
+  name: "Codual Test iPhone",
+  state: "Booted",
+  isAvailable: true,
+};
+
+/** `simctl list devices` answering with `devices`. */
+export const devicesReply = (...devices: (typeof TEST_SIMULATOR)[]): FakeReply => ({
+  call: ["xcrun", "simctl", "list", "devices"],
+  stdout: JSON.stringify({ devices: { "SimRuntime.iOS-18-6": devices } }),
+});

@@ -1,15 +1,13 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { type BuiltApp, build, cacheDir } from "./build.js";
+import { type BuiltApp, build } from "./build.js";
 import { findApp, type IosApp } from "./find-app.js";
 import { buildHelper, type Helper, startHelper } from "./helper.js";
-import { lockSimulator } from "./lock.js";
-import { centerOf, compactScreen, findElement, type Point, type ScreenElement } from "./screen.js";
-import { settledCapture } from "./settle.js";
-import * as simulator from "./simulator.js";
+import { openSimulator } from "./open-simulator.js";
+import type { Owner } from "./owner.js";
+import { runOnce } from "./run-once.js";
+import { captureScreen, launch } from "./simulator.js";
 
-/** The user's app, open on Constellation's own simulator. */
-export interface RunningApp {
+/** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
+export interface RunningApp extends Omit<Helper, "stop"> {
   app: IosApp;
   bundleId: string;
   /**
@@ -19,16 +17,6 @@ export interface RunningApp {
   launchScreenshot: Uint8Array | undefined;
   /** Writes a PNG of the screen to `file`, once the screen has settled. */
   screenshot(file: string): Promise<void>;
-  /** The accessibility tree of what is on screen. */
-  describeScreen(): Promise<ScreenElement[]>;
-  /** Taps a point on screen, in points from the top left. */
-  tap(x: number, y: number): Promise<void>;
-  /** Taps the one element whose accessibility id or label is `target`. */
-  tapElement(target: string): Promise<void>;
-  /** Presses at `from` and drags to `to`, in points from the top left. */
-  swipe(from: Point, to: Point): Promise<void>;
-  /** Types into the focused field; fails when nothing has keyboard focus. */
-  typeText(text: string): Promise<void>;
   /** Stops the helper, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
   close(): Promise<void>;
 }
@@ -38,18 +26,18 @@ export interface OpenOptions {
   signal?: AbortSignal;
 }
 
-/** Builds the app in `folder`, then installs and launches it on Constellation's simulator, holding it for this run. */
-export async function openApp(folder: string, { signal }: OpenOptions = {}): Promise<RunningApp> {
-  const release = await lockSimulator(cacheDir());
-  const udid = await simulator.ownSimulator().catch(async (error: unknown) => {
-    await release();
-    throw error;
-  });
-  const shutdownAndRelease = async () => {
+/** Builds the app in `folder`, then installs and launches it on the owner's simulator, holding it for this run. */
+export async function openApp(
+  owner: Owner,
+  folder: string,
+  { signal }: OpenOptions = {},
+): Promise<RunningApp> {
+  const simulator = await openSimulator(owner, signal);
+  const shutDownAndRelease = async () => {
     try {
-      await simulator.shutdown(udid);
+      await simulator.shutDown();
     } finally {
-      await release();
+      await simulator.release();
     }
   };
   let helper: Helper | undefined;
@@ -57,36 +45,40 @@ export async function openApp(folder: string, { signal }: OpenOptions = {}): Pro
     try {
       await helper?.stop();
     } finally {
-      await shutdownAndRelease();
+      await shutDownAndRelease();
     }
   });
   try {
-    const app = await findApp(folder);
-    const [built, testPlan] = await bothBuilt(build(app, signal), buildHelper(signal));
-    await simulator.boot(udid, signal);
-    await simulator.installAndLaunch(udid, built, signal);
+    const app = await findApp(folder, signal);
+    const [built, testPlan] = await bothBuilt(
+      build(app, owner.cacheDir, signal),
+      buildHelper(owner.cacheDir, signal),
+    );
+    await simulator.boot(signal);
+    await simulator.install(built, signal);
+    await launch(simulator.udid, built.bundleId, signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
-    const launchScreenshot = await captureScreen(udid, signal).catch(() => undefined);
-    const started = await startHelper(testPlan, udid, built.bundleId, signal);
+    const launchScreenshot = await captureScreen(simulator.udid, owner.cacheDir, signal).catch(
+      () => undefined,
+    );
+    const helperOptions = {
+      cacheDir: owner.cacheDir,
+      testPlan,
+      udid: simulator.udid,
+      bundleId: built.bundleId,
+    };
+    const started = await startHelper(helperOptions, signal);
     helper = started;
-    const describeScreen = async () => compactScreen(await started.describe());
-    const screenshot = async (file: string) => {
-      await writeFile(file, await settledCapture(() => captureScreen(udid, signal), signal));
-    };
-    const tapElement = async (target: string) => {
-      const { x, y } = centerOf(findElement(await describeScreen(), target));
-      await started.tap(x, y);
-    };
     return {
       app,
       bundleId: built.bundleId,
       launchScreenshot,
-      screenshot,
-      describeScreen,
-      tap: (x, y) => started.tap(x, y),
-      tapElement,
-      swipe: (from, to) => started.swipe(from, to),
-      typeText: (text) => started.typeText(text),
+      screenshot: (file) => simulator.screenshot(file, signal),
+      describeScreen: started.describeScreen,
+      tap: started.tap,
+      tapElement: started.tapElement,
+      swipe: started.swipe,
+      typeText: started.typeText,
       close,
     };
   } catch (error) {
@@ -105,22 +97,4 @@ async function bothBuilt(
   if (appResult.status === "rejected") throw appResult.reason;
   if (helperResult.status === "rejected") throw helperResult.reason;
   return [appResult.value, helperResult.value];
-}
-
-async function captureScreen(udid: string, signal?: AbortSignal): Promise<Uint8Array> {
-  const file = path.join(cacheDir(), `capture-${process.pid}.png`);
-  try {
-    await simulator.screenshot(udid, file, signal);
-    return await readFile(file);
-  } finally {
-    await rm(file, { force: true });
-  }
-}
-
-function runOnce(action: () => Promise<void>): () => Promise<void> {
-  let result: Promise<void> | undefined;
-  return () => {
-    result ??= action();
-    return result;
-  };
 }

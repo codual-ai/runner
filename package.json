@@ -1,7 +1,7 @@
 {
-  "name": "@codual/constellation-runner",
-  "version": "0.0.0",
-  "description": "Builds your iOS app and runs it on Constellation's own simulator: read the screen, tap, swipe and type.",
+  "name": "@codual/runner",
+  "version": "0.1.0",
+  "description": "Builds your iOS app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codual-ai/constellation.git",
@@ -13,23 +13,27 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
+      "codual-runner-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
   "files": [
     "dist",
-    "helper",
+    "helper/CodualRunnerHelper/*.swift",
+    "helper/CodualRunnerHelper.xcodeproj/project.pbxproj",
     "LICENSE",
     "NOTICE"
   ],
   "engines": {
     "node": ">=22.12"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/supervisor-process.cjs','dist/supervisor-process.cjs')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
