@@ -85,13 +85,32 @@ export async function show(udid: string, signal?: AbortSignal): Promise<void> {
   await runTool("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid], SDK_TIMEOUT_MS, signal);
 }
 
+/** Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. */
 export async function install(udid: string, app: BuiltApp, signal?: AbortSignal): Promise<void> {
   await simctl(["install", udid, app.appPath], signal);
 }
 
+/** What the app is launched with: arguments after its bundle id, and variables added to its environment. */
+export interface LaunchOptions {
+  arguments?: readonly string[];
+  environment?: Readonly<Record<string, string>>;
+}
+
+// simctl passes a variable named SIMCTL_CHILD_<NAME> on to the app as <NAME>.
+const CHILD_PREFIX = "SIMCTL_CHILD_";
+
 /** Launches the app, quitting a copy already running, and returns once it has started. */
-export async function launch(udid: string, bundleId: string, signal?: AbortSignal): Promise<void> {
-  await simctl(["launch", "--terminate-running-process", udid, bundleId], signal);
+export async function launch(
+  udid: string,
+  bundleId: string,
+  signal?: AbortSignal,
+  { arguments: launchArguments = [], environment = {} }: LaunchOptions = {},
+): Promise<void> {
+  const childEnvironment = Object.fromEntries(
+    Object.entries(environment).map(([name, value]) => [`${CHILD_PREFIX}${name}`, value]),
+  );
+  const args = ["simctl", "launch", "--terminate-running-process", udid, bundleId, ...launchArguments];
+  await runTool("xcrun", args, SIMCTL_TIMEOUT_MS, signal, childEnvironment);
 }
 
 /**

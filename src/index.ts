@@ -13,4 +13,5 @@ export {
   type Point,
   type ScreenElement,
 } from "./screen.js";
+export type { LaunchOptions } from "./simulator.js";
 export { startTool, type ToolExit, type ToolProcess } from "./tool-process.js";

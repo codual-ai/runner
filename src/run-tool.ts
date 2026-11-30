@@ -7,17 +7,22 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
  * Runs a command line tool under the supervisor and returns what it printed. A failure names the tool and keeps its
- * last words; a timeout says so; an abort stops the tool and rejects with the signal's reason.
+ * last words; a timeout says so; an abort stops the tool and rejects with the signal's reason. `environment` is added
+ * to this process's own.
  */
 export async function runTool(
   tool: string,
   args: readonly string[],
   timeoutMs: number,
   signal?: AbortSignal,
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<string> {
   signal?.throwIfAborted();
   const supervisor = supervised(tool, args);
-  const running = execFileAsync(supervisor.command, supervisor.args, { maxBuffer: MAX_OUTPUT_BYTES });
+  const running = execFileAsync(supervisor.command, supervisor.args, {
+    maxBuffer: MAX_OUTPUT_BYTES,
+    env: { ...process.env, ...environment },
+  });
   // SIGTERM reaches the supervisor, which stops the tool's whole process group; the result waits until it has.
   const stop = () => running.child.kill("SIGTERM");
   let hasTimedOut = false;

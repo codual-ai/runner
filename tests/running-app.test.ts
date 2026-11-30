@@ -111,4 +111,24 @@ describe("openApp", () => {
     await expect(other.openSimulator()).rejects.toThrow(/Another TEST run/);
     await running.close();
   });
+
+  it("installs over the app already there, then launches it with the given arguments and environment", async () => {
+    const { folder, runner } = await setUp();
+    const calls = await fakeTools(APP_REPLIES);
+    const launch = { arguments: ["-skipSignIn", "YES"], environment: { TEST_MODE: "1" } };
+    const running = await runner.openApp(folder, { launch });
+    await running.close();
+    const simctl = (await calls()).filter((call) => call[1] === "simctl").map((call) => call.slice(2));
+    expect(simctl.map(([command]) => command)).not.toContain("uninstall");
+    const installAt = simctl.findIndex(([command]) => command === "install");
+    expect(simctl.slice(installAt + 1).find(([command]) => command === "launch")).toEqual([
+      "launch",
+      "--terminate-running-process",
+      TEST_SIMULATOR.udid,
+      "ai.habits",
+      "-skipSignIn",
+      "YES",
+      "SIMCTL_CHILD_TEST_MODE=1",
+    ]);
+  });
 });

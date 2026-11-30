@@ -21,12 +21,13 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })));
 });
 
-// Logs every call and answers with the first reply whose call matches; anything else succeeds silently.
+// Logs every call, with the variables simctl passes on to the app, and answers with the first reply whose call matches; anything else succeeds silently.
 const SCRIPT = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.dirname(process.argv[1]);
-const call = [path.basename(process.argv[1]), ...process.argv.slice(2)];
+const passedOn = Object.entries(process.env).filter(([name]) => name.startsWith("SIMCTL_CHILD_"));
+const call = [path.basename(process.argv[1]), ...process.argv.slice(2), ...passedOn.map(([name, value]) => \`\${name}=\${value}\`)];
 fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(call) + "\\n");
 const replies = JSON.parse(fs.readFileSync(path.join(dir, "replies.json"), "utf8"));
 const reply = replies.find((candidate) => candidate.call.every((part, index) => call[index] === part)) || {};

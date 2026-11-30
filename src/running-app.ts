@@ -4,7 +4,7 @@ import { buildHelper, type Helper, startHelper } from "./helper.js";
 import { openSimulator } from "./open-simulator.js";
 import type { Owner } from "./owner.js";
 import { runOnce } from "./run-once.js";
-import { captureScreen, launch } from "./simulator.js";
+import { captureScreen, type LaunchOptions, launch } from "./simulator.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
 export interface RunningApp extends Omit<Helper, "stop"> {
@@ -24,13 +24,14 @@ export interface RunningApp extends Omit<Helper, "stop"> {
 export interface OpenOptions {
   /** Stops whatever step is running; the simulator is then shut down. */
   signal?: AbortSignal;
+  launch?: LaunchOptions;
 }
 
 /** Builds the app in `folder`, then installs and launches it on the owner's simulator, holding it for this run. */
 export async function openApp(
   owner: Owner,
   folder: string,
-  { signal }: OpenOptions = {},
+  { signal, launch: launchOptions }: OpenOptions = {},
 ): Promise<RunningApp> {
   const simulator = await openSimulator(owner, signal);
   const shutDownAndRelease = async () => {
@@ -56,7 +57,7 @@ export async function openApp(
     );
     await simulator.boot(signal);
     await simulator.install(built, signal);
-    await launch(simulator.udid, built.bundleId, signal);
+    await launch(simulator.udid, built.bundleId, signal, launchOptions);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = await captureScreen(simulator.udid, owner.cacheDir, signal).catch(
       () => undefined,
