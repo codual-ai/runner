@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
+import { environmentWithout } from "./environment.js";
 import type { IosApp } from "./find-app.js";
+import type { Owner } from "./owner.js";
 import { runTool } from "./run-tool.js";
 
 export const SIMULATOR_DESTINATION = "generic/platform=iOS Simulator";
@@ -26,15 +28,24 @@ export interface BuiltApp {
   bundleId: string;
 }
 
-/** Builds the app for the simulator into its own folder in `cacheDir`, kept so the next build is incremental. */
-export async function build(app: IosApp, cacheDir: string, signal?: AbortSignal): Promise<BuiltApp> {
+/**
+ * Builds the app for the simulator into its own folder in the owner's cache, kept so the next build is incremental.
+ * Its build scripts see this process's environment, apart from the owner's secret variables.
+ */
+export async function build(
+  app: IosApp,
+  { cacheDir, secretVariables }: Pick<Owner, "cacheDir" | "secretVariables">,
+  signal?: AbortSignal,
+): Promise<BuiltApp> {
   const target = targetArgs(app, derivedDataFor(cacheDir, app.folder));
-  await runTool("xcodebuild", ["build", ...target, "-quiet"], BUILD_TIMEOUT_MS, signal);
+  const environment = environmentWithout(secretVariables);
+  await runTool("xcodebuild", ["build", ...target, "-quiet"], BUILD_TIMEOUT_MS, signal, environment);
   const settingsText = await runTool(
     "xcodebuild",
     ["-showBuildSettings", "-json", ...target],
     SETTINGS_TIMEOUT_MS,
     signal,
+    environment,
   );
   return builtApp(settingsSchema.parse(JSON.parse(settingsText)));
 }

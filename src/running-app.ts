@@ -51,10 +51,7 @@ export async function openApp(
   });
   try {
     const app = await findApp(folder, signal);
-    const [built, testPlan] = await bothBuilt(
-      build(app, owner.cacheDir, signal),
-      buildHelper(owner.cacheDir, signal),
-    );
+    const [built, testPlan] = await bothBuilt(build(app, owner, signal), buildHelper(owner.cacheDir, signal));
     await simulator.boot(signal);
     await simulator.install(built, signal);
     await launch(simulator.udid, built.bundleId, signal, launchOptions);

@@ -9,6 +9,8 @@ export interface Owner {
   simulatorName: string;
   /** Where builds and the UI-test helper live. */
   cacheDir: string;
+  /** Variables kept out of app builds. */
+  secretVariables: readonly string[];
   /** Held while a run uses the simulator; at one place per simulator, whatever the cache folder. */
   lockFile: string;
 }
@@ -16,7 +18,11 @@ export interface Owner {
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 
 /** What the tool `name` owns. Names differing only in case own the same simulator, cache and lock. */
-export function ownerFor(name: string, cacheDir: string | undefined): Owner {
+export function ownerFor(
+  name: string,
+  cacheDir: string | undefined,
+  secretVariables: readonly string[] = [],
+): Owner {
   if (!NAME.test(name)) throw new Error(`A runner's name is letters and digits, not "${name}".`);
   const caches = path.join(homedir(), "Library", "Caches");
   const key = name.toLowerCase();
@@ -24,6 +30,7 @@ export function ownerFor(name: string, cacheDir: string | undefined): Owner {
     name,
     simulatorName: `Codual ${name} iPhone`,
     cacheDir: cacheDir ?? path.join(caches, `codual-${key}`),
+    secretVariables,
     lockFile: path.join(caches, "codual-runner", "locks", `${key}.lock`),
   };
 }

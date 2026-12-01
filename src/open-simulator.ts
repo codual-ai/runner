@@ -46,7 +46,7 @@ export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise
   });
   return {
     udid,
-    build: (app, signal) => build(app, cacheDir, signal),
+    build: (app, signal) => build(app, owner, signal),
     boot: (signal) => simctl.boot(udid, signal),
     show: (signal) => simctl.show(udid, signal),
     install: (app, signal) => simctl.install(udid, app, signal),

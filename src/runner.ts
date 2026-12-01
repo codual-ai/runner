@@ -7,6 +7,8 @@ export interface RunnerOptions {
   name: string;
   /** Where builds live; by default ~/Library/Caches/codual-<name>. */
   cacheDir?: string | undefined;
+  /** Variables of this process that app builds don't see, since Xcode saves a build's environment to disk. */
+  secretVariables?: readonly string[];
 }
 
 /** Builds apps and runs them on one tool's own simulator. */
@@ -19,8 +21,8 @@ export interface Runner {
   openApp(folder: string, options?: OpenOptions): Promise<RunningApp>;
 }
 
-export function createRunner({ name, cacheDir }: RunnerOptions): Runner {
-  const owner = ownerFor(name, cacheDir);
+export function createRunner({ name, cacheDir, secretVariables }: RunnerOptions): Runner {
+  const owner = ownerFor(name, cacheDir, secretVariables);
   return {
     simulatorName: owner.simulatorName,
     openSimulator: (signal) => openSimulator(owner, signal),

@@ -2,6 +2,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach } from "vitest";
+import type { Owner } from "../../src/owner.js";
 
 /** What a fake tool answers to calls that start with `call` (the tool's name, then its arguments). */
 export interface FakeReply {
@@ -21,12 +22,12 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })));
 });
 
-// Logs every call, with the variables simctl passes on to the app, and answers with the first reply whose call matches; anything else succeeds silently.
+// Logs every call, with the variables tests look for, and answers with the first reply whose call matches; anything else succeeds silently.
 const SCRIPT = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.dirname(process.argv[1]);
-const passedOn = Object.entries(process.env).filter(([name]) => name.startsWith("SIMCTL_CHILD_"));
+const passedOn = Object.entries(process.env).filter(([name]) => /^(SIMCTL_CHILD|TEST_RUNNER|DUMMY)_/.test(name));
 const call = [path.basename(process.argv[1]), ...process.argv.slice(2), ...passedOn.map(([name, value]) => \`\${name}=\${value}\`)];
 fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(call) + "\\n");
 const replies = JSON.parse(fs.readFileSync(path.join(dir, "replies.json"), "utf8"));
@@ -75,3 +76,15 @@ export const devicesReply = (...devices: (typeof TEST_SIMULATOR)[]): FakeReply =
   call: ["xcrun", "simctl", "list", "devices"],
   stdout: JSON.stringify({ devices: { "SimRuntime.iOS-18-6": devices } }),
 });
+
+/** What the test runner owns, all in one temporary folder. */
+export async function testOwner(): Promise<Owner> {
+  const cacheDir = await tempFolder();
+  return {
+    name: "Test",
+    simulatorName: TEST_SIMULATOR.name,
+    cacheDir,
+    secretVariables: [],
+    lockFile: path.join(cacheDir, "run.lock"),
+  };
+}

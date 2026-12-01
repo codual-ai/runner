@@ -110,7 +110,7 @@ export async function launch(
     Object.entries(environment).map(([name, value]) => [`${CHILD_PREFIX}${name}`, value]),
   );
   const args = ["simctl", "launch", "--terminate-running-process", udid, bundleId, ...launchArguments];
-  await runTool("xcrun", args, SIMCTL_TIMEOUT_MS, signal, childEnvironment);
+  await runTool("xcrun", args, SIMCTL_TIMEOUT_MS, signal, { ...process.env, ...childEnvironment });
 }
 
 /**

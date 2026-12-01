@@ -112,6 +112,19 @@ describe("openApp", () => {
     await running.close();
   });
 
+  it("keeps the secret variables from the app's build, and passes on every other one", async () => {
+    vi.stubEnv("DUMMY_SECRET", "secret-value");
+    vi.stubEnv("DUMMY_PLAIN", "plain-value");
+    const { folder, cache } = await setUp();
+    const calls = await fakeTools(APP_REPLIES);
+    const runner = createRunner({ name: "Test", cacheDir: cache, secretVariables: ["DUMMY_SECRET"] });
+    await (await runner.openApp(folder)).close();
+    const variables = (await calls())
+      .filter(([tool, action]) => tool === "xcodebuild" && action !== "-list")
+      .map((call) => call.filter((part) => part.startsWith("DUMMY_")));
+    expect(variables).toEqual([["DUMMY_PLAIN=plain-value"], ["DUMMY_PLAIN=plain-value"]]);
+  });
+
   it("installs over the app already there, then launches it with the given arguments and environment", async () => {
     const { folder, runner } = await setUp();
     const calls = await fakeTools(APP_REPLIES);

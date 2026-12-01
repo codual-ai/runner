@@ -1,23 +1,16 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { buildHelper } from "../src/helper.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildHelper, startHelper } from "../src/helper.js";
 import { lockSimulator } from "../src/lock.js";
 import { openSimulator } from "../src/open-simulator.js";
-import type { Owner } from "../src/owner.js";
-import { devicesReply, fakeTools, TEST_SIMULATOR, tempFolder } from "./helpers/fake-tools.js";
+import { devicesReply, fakeTools, TEST_SIMULATOR, tempFolder, testOwner } from "./helpers/fake-tools.js";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const DEVICES = devicesReply(TEST_SIMULATOR);
-
-async function testOwner(): Promise<Owner> {
-  const cacheDir = await tempFolder();
-  return {
-    name: "Test",
-    simulatorName: TEST_SIMULATOR.name,
-    cacheDir,
-    lockFile: path.join(cacheDir, "run.lock"),
-  };
-}
 
 describe("the runner's simulator", () => {
   it("frees the simulator when it can't be found or made", async () => {
@@ -38,6 +31,25 @@ describe("the runner's simulator", () => {
     await simulator.release();
     await expect(openSimulator(owner)).rejects.toThrow("Another Test run is using the simulator.");
     await next.release();
+  });
+
+  it("keeps the secret variables from the app's build", async () => {
+    vi.stubEnv("DUMMY_SECRET", "secret-value");
+    vi.stubEnv("DUMMY_PLAIN", "plain-value");
+    const owner = { ...(await testOwner()), secretVariables: ["DUMMY_SECRET"] };
+    const calls = await fakeTools([
+      DEVICES,
+      { call: ["xcodebuild", "build"], stderr: "error: no Swift\n", exitCode: 65 },
+    ]);
+    const simulator = await openSimulator(owner);
+    const container = { kind: "project", path: "/habits/Habits.xcodeproj" } as const;
+    await expect(simulator.build({ folder: "/habits", container, scheme: "Habits" })).rejects.toThrow(
+      "no Swift",
+    );
+    await simulator.release();
+    const [build] = (await calls()).filter(([tool]) => tool === "xcodebuild");
+    expect(build).toContain("DUMMY_PLAIN=plain-value");
+    expect(build).not.toContain("DUMMY_SECRET=secret-value");
   });
 
   it("passes on each line the launched app prints, and how it exited", async () => {
@@ -72,5 +84,25 @@ describe("the UI-test helper", () => {
     const project = path.join(cacheDir, "helper-project", "CodualRunnerHelper.xcodeproj");
     expect((await calls())[0]).toContain(project);
     expect(await readdir(project)).toContain("project.pbxproj");
+  });
+
+  it("is built and run with the few variables it needs and its own settings", async () => {
+    vi.stubEnv("DUMMY_SECRET", "secret-value");
+    vi.stubEnv("TEST_RUNNER_DUMMY", "secret-value");
+    const cacheDir = await tempFolder();
+    const calls = await fakeTools([]);
+    await expect(buildHelper(cacheDir)).rejects.toThrow();
+    const helper = await startHelper({ cacheDir, testPlan: "plan", udid: "MINE", bundleId: "ai.habits" });
+    await expect(helper.describeScreen()).rejects.toThrow("The UI-test helper stopped");
+    await helper.stop();
+    const variables = (await calls()).map((call) => call.filter((part) => /^[A-Z_]+=/.test(part)));
+    expect(variables).toEqual([
+      [],
+      [
+        expect.stringContaining(`TEST_RUNNER_CODUAL_RUNNER_HELPER_DIR=${cacheDir}`),
+        "TEST_RUNNER_CODUAL_RUNNER_BUNDLE_ID=ai.habits",
+        `TEST_RUNNER_CODUAL_RUNNER_PARENT_PID=${process.pid}`,
+      ],
+    ]);
   });
 });

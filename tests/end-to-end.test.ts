@@ -1,12 +1,37 @@
-import { stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { gunzipSync } from "node:zlib";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { build } from "../src/build.js";
+import { findApp } from "../src/find-app.js";
+import { buildHelper } from "../src/helper.js";
 import { createRunner } from "../src/runner.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 // Builds and opens a real iOS app, so it only runs when asked: CONSTELLATION_E2E_APP=/path/to/app pnpm test
 const APP_FOLDER = process.env.CONSTELLATION_E2E_APP;
 const TEN_MINUTES_MS = 600_000;
+
+const SECRET = "dummy-secret-5b1f";
+const PLAIN = "dummy-plain-5b1f";
+const GZIP_MAGIC = "1f8b";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/** The files in `folder` that hold `text`, looking inside gzipped ones such as Xcode's activity logs. */
+async function filesHolding(text: string, folder: string): Promise<string[]> {
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  const holding: string[] = [];
+  for (const entry of entries.filter((candidate) => candidate.isFile())) {
+    const file = path.join(entry.parentPath, entry.name);
+    const stored = await readFile(file);
+    const isGzipped = stored.subarray(0, 2).toString("hex") === GZIP_MAGIC;
+    if (stored.includes(text) || (isGzipped && gunzipSync(stored).includes(text))) holding.push(file);
+  }
+  return holding;
+}
 
 describe.skipIf(APP_FOLDER === undefined)("a real app on the simulator", () => {
   it(
@@ -24,6 +49,22 @@ describe.skipIf(APP_FOLDER === undefined)("a real app on the simulator", () => {
       } finally {
         await running.close();
       }
+    },
+    TEN_MINUTES_MS,
+  );
+
+  it(
+    "is built without saving a secret variable, and the helper without saving any other",
+    async () => {
+      vi.stubEnv("DUMMY_SECRET", SECRET);
+      vi.stubEnv("DUMMY_PLAIN", PLAIN);
+      const cacheDir = await tempFolder();
+      await build(await findApp(APP_FOLDER ?? ""), { cacheDir, secretVariables: ["DUMMY_SECRET"] });
+      await buildHelper(cacheDir);
+      expect(await filesHolding(SECRET, cacheDir)).toEqual([]);
+      expect(await filesHolding(PLAIN, path.join(cacheDir, "helper"))).toEqual([]);
+      // The app's build did get the other variable, and the search finds what Xcode saved of it.
+      expect(await filesHolding(PLAIN, cacheDir)).not.toEqual([]);
     },
     TEN_MINUTES_MS,
   );

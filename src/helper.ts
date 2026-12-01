@@ -5,6 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { SIMULATOR_DESTINATION } from "./build.js";
+import { helperEnvironment } from "./environment.js";
 import { runTool } from "./run-tool.js";
 import {
   centerOf,
@@ -75,6 +76,7 @@ export async function buildHelper(cacheDir: string, signal?: AbortSignal): Promi
     ["build-for-testing", ...target, "-derivedDataPath", buildFolder(cacheDir)],
     BUILD_TIMEOUT_MS,
     signal,
+    helperEnvironment(),
   );
   const [plan] = (await readdir(products)).filter((name) => name.endsWith(".xctestrun"));
   if (plan === undefined) throw new Error("Building the UI-test helper made no test plan.");
@@ -182,11 +184,11 @@ async function spawnRunner(
   const args = ["test-without-building", "-xctestrun", testPlan, "-destination", `id=${udid}`];
   const results = ["-resultBundlePath", path.join(folder, "result.xcresult")];
   // xcodebuild hands TEST_RUNNER_-prefixed variables to the runner without the prefix.
-  const env = {
+  const env = helperEnvironment({
     TEST_RUNNER_CODUAL_RUNNER_HELPER_DIR: folder,
     TEST_RUNNER_CODUAL_RUNNER_BUNDLE_ID: bundleId,
     TEST_RUNNER_CODUAL_RUNNER_PARENT_PID: String(process.pid),
-  };
+  });
   try {
     // Under the supervisor, so the runner stops with this process even before the helper starts watching it.
     const xcodebuild = supervised("xcodebuild", [
@@ -196,7 +198,7 @@ async function spawnRunner(
       buildFolder(cacheDir),
     ]);
     const runner = spawn(xcodebuild.command, xcodebuild.args, {
-      env: { ...process.env, ...env },
+      env,
       stdio: ["pipe", log.fd, log.fd],
     });
     // A runner that fails to start has no pid, which awaitResponse reports; unheard, the error would end the process.

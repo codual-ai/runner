@@ -50,6 +50,12 @@ Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless yo
 always lives in `~/Library/Caches/codual-runner/locks`, so it holds whatever the cache. Every tool the runner
 starts stops with your process, even when it is killed; it needs Node.js to supervise them.
 
+Xcode saves the environment of every build in its build folder, so the UI-test helper is built and run with only
+the few variables Xcode needs. Your app's build scripts may need any variable, so the app is built with them all
+except the ones named in `createRunner({ name, secretVariables: ["MY_TOKEN"] })`. **Any other secret in your terminal
+is still saved in the cache when your app is built.** Older versions may have saved any of them: deleting the whole
+cache folder while nothing is running clears them, and the next builds start fresh.
+
 ## Platforms
 
 iOS, on the iOS Simulator, today.
