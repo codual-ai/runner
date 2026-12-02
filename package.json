@@ -1,7 +1,7 @@
 {
   "name": "@codual/runner",
   "version": "0.2.0",
-  "description": "Builds your iOS app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
+  "description": "Builds your mobile app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codual-ai/constellation.git",

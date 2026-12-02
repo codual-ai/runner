@@ -78,7 +78,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = ai.codual.constellation.helper;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.codual.runner.helper;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;

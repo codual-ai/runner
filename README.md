@@ -1,6 +1,6 @@
 # @codual/runner
 
-Builds your iOS app and runs it on a simulator of its own: launch it and read what it prints, read its screen,
+Builds your mobile app and runs it on a simulator of its own: launch it and read what it prints, read its screen,
 tap, swipe and type, and take screenshots. Codual's developer tools share it.
 
 It creates and uses its own simulator, named after your tool (`Codual <name> iPhone`), and never boots, changes
