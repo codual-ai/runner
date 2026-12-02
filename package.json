@@ -1,6 +1,6 @@
 {
   "name": "@codual/runner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Builds your iOS app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
   "repository": {
     "type": "git",
