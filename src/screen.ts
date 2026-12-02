@@ -95,7 +95,7 @@ export function findElement(elements: readonly ScreenElement[], target: string):
 }
 
 /**
- * How a person would name the element: its label, else its id. A control whose label joins its texts ("Join a
+ * How a user would name the element: its label, else its id. A control whose label joins its texts ("Join a
  * table, Already have a code?") is named by its first text alone.
  */
 export function elementName(element: ScreenElement): string {

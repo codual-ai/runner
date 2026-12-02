@@ -16,7 +16,7 @@ export interface Simulator {
   build(app: IosApp, signal?: AbortSignal): Promise<BuiltApp>;
   /** Boots it if needed and waits; fixes the status bar so screenshots only differ by screen. */
   boot(signal?: AbortSignal): Promise<void>;
-  /** Brings it up in the Simulator app, so a person can watch or try the app by hand. */
+  /** Brings it up in the Simulator app, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
   install(app: BuiltApp, signal?: AbortSignal): Promise<void>;
   /**

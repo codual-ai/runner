@@ -80,7 +80,7 @@ export async function boot(udid: string, signal?: AbortSignal): Promise<void> {
   await simctl(["status_bar", udid, "override", ...STATUS_BAR], signal);
 }
 
-/** Brings the simulator up in the Simulator app, so a person can watch or try the app by hand. */
+/** Brings the simulator up in the Simulator app, so a user can watch or try the app by hand. */
 export async function show(udid: string, signal?: AbortSignal): Promise<void> {
   await runTool("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid], SDK_TIMEOUT_MS, signal);
 }

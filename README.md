@@ -59,7 +59,7 @@ cache folder while nothing is running clears them, and the next builds start fre
 
 ## Sign-in
 
-Never type into a password field. Use these checks to pause and let the person sign in on the simulator:
+Never type into a password field. Use these checks to pause and let the user sign in on the simulator:
 
 - `hasPasswordField(screen)`: is this a sign-in screen?
 - `checkTyping(text, screen)`: is this text safe to type here?
@@ -69,7 +69,7 @@ import { checkTyping, hasPasswordField } from "@codual/runner";
 
 const screen = await helper.describeScreen();
 if (hasPasswordField(screen)) {
-  // ask the person to sign in on the simulator
+  // ask the user to sign in on the simulator
 }
 const refusal = checkTyping("hello", screen); // "password-field", "field-hop" or undefined
 ```
