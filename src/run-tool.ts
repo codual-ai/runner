@@ -7,8 +7,8 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
  * Runs a command line tool under the supervisor and returns what it printed. A failure names the tool and keeps its
- * last words; a timeout says so; an abort stops the tool and rejects with the signal's reason. It runs with
- * `environment`, or with this process's own.
+ * last words; a tool that isn't installed says how to get Xcode's; a timeout says so; an abort stops the tool and
+ * rejects with the signal's reason. It runs with `environment`, or with this process's own.
  */
 export async function runTool(
   tool: string,
@@ -41,8 +41,30 @@ export async function runTool(
   const command = `${tool} ${args.slice(0, 2).join(" ")}`;
   // Checked apart from the result, since a tool may exit cleanly when told to stop.
   if (hasTimedOut) throw new Error(`${command} timed out after ${duration(timeoutMs)}.`);
-  if (!result.ok) throw new Error(`${command} failed:\n${lastLines(result.error)}`, { cause: result.error });
-  return result.stdout;
+  if (result.ok) return result.stdout;
+  const advice = xcodeAdvice(tool, result.error);
+  if (advice !== undefined) throw new Error(advice, { cause: result.error });
+  throw new Error(`${command} failed:\n${lastLines(result.error)}`, { cause: result.error });
+}
+
+// In lower case: the supervisor's words for a tool that isn't on the PATH, and those of the stand-in tools on a Mac
+// without Xcode, or with only its command-line tools.
+const NO_TOOLS = ["no developer tools were found", "invalid active developer path"];
+// Only simctl: xcrun says the same of any tool it can't find, such as one a build script misspells.
+const NO_FULL_XCODE = ["is a command line tools instance", 'unable to find utility "simctl"'];
+
+/** What to install or select when a tool failed because Xcode isn't there or isn't the one in use; else undefined. */
+function xcodeAdvice(tool: string, error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const stderr = outputOf(error, "stderr").toLowerCase();
+  const says = (markers: readonly string[]) => markers.some((marker) => stderr.includes(marker));
+  if (says([`spawn ${tool.toLowerCase()} enoent`, ...NO_TOOLS])) {
+    return `${tool} wasn't found. Xcode's command-line tools are needed: install Xcode, then run xcode-select --install.`;
+  }
+  if (says(NO_FULL_XCODE)) {
+    return `${tool} needs the full Xcode, not only its command-line tools. Install Xcode, then run sudo xcode-select -s /Applications/Xcode.app.`;
+  }
+  return undefined;
 }
 
 const duration = (milliseconds: number) =>

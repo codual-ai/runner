@@ -34,6 +34,8 @@ export async function openApp(
   folder: string,
   { signal, launch: launchOptions }: OpenOptions = {},
 ): Promise<RunningApp> {
+  // Before the simulator is claimed or created, so a folder with no app costs nothing.
+  const app = await findApp(folder, signal);
   const simulator = await openSimulator(owner, signal);
   const shutDownAndRelease = async () => {
     try {
@@ -51,7 +53,6 @@ export async function openApp(
     }
   });
   try {
-    const app = await findApp(folder, signal);
     const [built, testPlan] = await bothBuilt(build(app, owner, signal), buildHelper(owner.cacheDir, signal));
     await simulator.boot(signal);
     await simulator.install(built, signal);

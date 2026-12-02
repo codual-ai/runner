@@ -65,6 +65,14 @@ describe("openApp", () => {
     await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
   });
 
+  it("refuses a folder with no app before claiming or creating the simulator", async () => {
+    const { cache, runner } = await setUp();
+    const calls = await fakeTools(APP_REPLIES);
+    await expect(runner.openApp(await tempFolder())).rejects.toThrow(/No .xcodeproj or .xcworkspace/);
+    expect(await calls()).toEqual([]);
+    await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
+  });
+
   it("holds the simulator until closed, and closes once however often it's asked", async () => {
     const { folder, cache, runner } = await setUp();
     const calls = await fakeTools(APP_REPLIES);

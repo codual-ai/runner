@@ -108,6 +108,51 @@ describe("runTool", () => {
     );
   });
 
+  it("says Xcode's tools are needed, and how to get them, when the tool isn't installed", async () => {
+    const emptyPath = { PATH: await tempFolder() };
+    await expect(runTool("xcrun", ["simctl", "list"], 10_000, undefined, emptyPath)).rejects.toThrow(
+      new Error(
+        "xcrun wasn't found. Xcode's command-line tools are needed: install Xcode, then run xcode-select --install.",
+      ),
+    );
+  });
+
+  it.each([
+    "xcode-select: note: No developer tools were found, requesting install.\n",
+    "xcode-select: error: No developer tools were found and no install could be requested.\n",
+    "xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools), missing xcrun\n",
+  ])("says the same when the Mac's stand-in tool fails with %j", async (stderr) => {
+    await fakeTools([{ call: ["xcrun", "simctl"], stderr, exitCode: 1 }]);
+    await expect(runTool("xcrun", ["simctl", "list"], 10_000)).rejects.toThrow(
+      new Error(
+        "xcrun wasn't found. Xcode's command-line tools are needed: install Xcode, then run xcode-select --install.",
+      ),
+    );
+  });
+
+  it.each([
+    "xcode-select: error: tool 'xcrun' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance\n",
+    'xcrun: error: unable to find utility "simctl", not a developer tool or in PATH\n',
+  ])(
+    "says to install and select the full Xcode when only the command-line tools are in use: %j",
+    async (stderr) => {
+      await fakeTools([{ call: ["xcrun", "simctl"], stderr, exitCode: 72 }]);
+      await expect(runTool("xcrun", ["simctl", "list"], 10_000)).rejects.toThrow(
+        new Error(
+          "xcrun needs the full Xcode, not only its command-line tools. Install Xcode, then run sudo xcode-select -s /Applications/Xcode.app.",
+        ),
+      );
+    },
+  );
+
+  it("keeps the tool's own words when a build can't find some other utility", async () => {
+    const stderr = 'xcrun: error: unable to find utility "nosuchtool", not a developer tool or in PATH\n';
+    await fakeTools([{ call: ["xcodebuild", "build"], stderr, exitCode: 65 }]);
+    await expect(runTool("xcodebuild", ["build"], 10_000)).rejects.toThrow(
+      /xcodebuild build failed:[\s\S]*nosuchtool/,
+    );
+  });
+
   it("says when a tool timed out", async () => {
     await fakeTools([{ call: ["xcrun", "simctl"], hangMs: 5_000 }]);
     await expect(runTool("xcrun", ["simctl", "bootstatus"], 200)).rejects.toThrow(
