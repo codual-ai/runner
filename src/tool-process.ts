@@ -20,6 +20,8 @@ export interface ToolExit {
 // Far above any one log event, so only endless output is ever cut.
 const MAX_LINE_LENGTH = 1_000_000;
 const MAX_STDERR_LENGTH = 2_000;
+/** How long after the tool exits its last output is waited for, before its pipes are closed. */
+const LAST_OUTPUT_MS = 500;
 /** Starts `tool` without a shell and calls `onLine` with each line it writes to stdout. */
 export function startTool(
   tool: string,
@@ -29,10 +31,17 @@ export function startTool(
   const supervisor = supervised(tool, args);
   const child = spawn(supervisor.command, supervisor.args, { stdio: ["pipe", "pipe", "pipe"] });
   const lines = lineSplitter(onLine);
-  child.stdout.setEncoding("utf8").on("data", lines.write).on("end", lines.end);
+  child.stdout.setEncoding("utf8").on("data", lines.write).on("close", lines.end);
   let stderr = "";
   child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
     stderr = (stderr + chunk).slice(-MAX_STDERR_LENGTH);
+  });
+  // A process the tool left behind can hold its output open for good; the tool's own output has arrived by then.
+  child.on("exit", () => {
+    setTimeout(() => {
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, LAST_OUTPUT_MS).unref();
   });
   const exited = new Promise<ToolExit>((resolve) => {
     child.on("close", (code) => resolve({ code, stderr: stderr.trim() }));

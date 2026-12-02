@@ -28,6 +28,16 @@ describe("a tool the runner starts", () => {
     expect(lines).toEqual(["a", "b"]);
   });
 
+  it("reports the exit of a tool that left a process holding its output open", async () => {
+    const lines: string[] = [];
+    // The process left behind is in a group of its own, as a daemon is, and ends by itself after the test.
+    const leaving = `require("node:child_process").spawn("sleep", ["8"], { detached: true, stdio: "inherit" }).unref();
+      console.log("done");`;
+    const tool = startTool(process.execPath, ["-e", leaving], (line) => lines.push(line));
+    expect(await tool.exited).toEqual({ code: 0, stderr: "" });
+    expect(lines).toEqual(["done"]);
+  });
+
   it("stops when asked, and stopping again is harmless", async () => {
     let pid = 0;
     const tool = startTool(process.execPath, ["-e", `console.log(process.pid); ${HANG}`], (line) => {

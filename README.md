@@ -43,7 +43,8 @@ try {
 ```
 
 `runner.openApp(folder)` does all of this in one call and shuts the simulator down on `close()`. Pass
-`{ launch: { arguments, environment } }` to launch the app with arguments and environment variables. New builds
+`{ launch: { arguments, environment } }` to launch the app with arguments and environment variables, or a function
+that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). New builds
 install over the app already there, so what it stored, such as a signed-in session, is kept.
 
 Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless you pass `cacheDir`; the lock

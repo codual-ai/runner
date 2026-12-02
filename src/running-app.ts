@@ -24,7 +24,8 @@ export interface RunningApp extends Omit<Helper, "stop"> {
 export interface OpenOptions {
   /** Stops whatever step is running; the simulator is then shut down. */
   signal?: AbortSignal;
-  launch?: LaunchOptions;
+  /** What the app is launched with. A function is called as the app is launched, so what it makes is fresh. */
+  launch?: LaunchOptions | ((signal?: AbortSignal) => Promise<LaunchOptions>);
 }
 
 /** Builds the app in `folder`, then installs and launches it on the owner's simulator, holding it for this run. */
@@ -54,7 +55,8 @@ export async function openApp(
     const [built, testPlan] = await bothBuilt(build(app, owner, signal), buildHelper(owner.cacheDir, signal));
     await simulator.boot(signal);
     await simulator.install(built, signal);
-    await launch(simulator.udid, built.bundleId, signal, launchOptions);
+    const options = typeof launchOptions === "function" ? await launchOptions(signal) : launchOptions;
+    await launch(simulator.udid, built.bundleId, signal, options);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = await captureScreen(simulator.udid, owner.cacheDir, signal).catch(
       () => undefined,

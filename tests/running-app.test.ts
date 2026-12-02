@@ -144,4 +144,20 @@ describe("openApp", () => {
       "SIMCTL_CHILD_TEST_MODE=1",
     ]);
   });
+
+  it("makes the launch options with the given function as the app is launched, once it is installed", async () => {
+    const { folder, runner } = await setUp();
+    const calls = await fakeTools(APP_REPLIES);
+    const simctl = async () => (await calls()).filter((call) => call[1] === "simctl").map((call) => call[2]);
+    let doneBefore: (string | undefined)[] = [];
+    const launch = async () => {
+      doneBefore = await simctl();
+      return { environment: { FRESH: "1" } };
+    };
+    await (await runner.openApp(folder, { launch })).close();
+    expect(doneBefore).toContain("install");
+    expect(doneBefore).not.toContain("launch");
+    const launched = (await calls()).find((call) => call[2] === "launch");
+    expect(launched).toContain("SIMCTL_CHILD_FRESH=1");
+  });
 });
