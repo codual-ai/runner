@@ -13,5 +13,12 @@ export {
   type Point,
   type ScreenElement,
 } from "./screen.js";
+export {
+  checkTyping,
+  hasPasswordField,
+  isPasswordField,
+  type TypingOptions,
+  type TypingRefusal,
+} from "./sign-in.js";
 export type { LaunchOptions } from "./simulator.js";
 export { startTool, type ToolExit, type ToolProcess } from "./tool-process.js";
