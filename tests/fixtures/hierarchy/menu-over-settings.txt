@@ -1,0 +1,4 @@
+<NotesTabBarController 0x101019c00>, state: appeared, view: <UILayoutContainerView: 0x101104b70>
+   | <Notes.NotesNavigationController 0x10301b400>, state: appeared, view: <UILayoutContainerView: 0x103316100>
+   |    | <_TtGC7SwiftUI19UIHostingControllerV5Notes12SettingsView_ 0x103812000>, state: appeared, view: <_TtGC7SwiftUI14_UIHostingViewV5Notes12SettingsView_: 0x1032b6110>
+   + <_UIContextMenuActionsOnlyViewController 0x1060816e0>, state: appeared, view: <UIView: 0x10607f020>, presented with: <_UIContextMenuPreviewPresentationController: 0x106081ab0>

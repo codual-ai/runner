@@ -1,0 +1,8 @@
+<NotesTabBarController 0x101019c00>, state: appeared, view: <UILayoutContainerView: 0x101104b70>
+   | <Notes.NotesNavigationController 0x102815000>, state: appeared, view: <UILayoutContainerView: 0x10280afa0>
+   |    | <Notes.NotesListViewController 0x102011a00>, state: disappeared, view: <UIView: 0x10230a200> not in the window
+   |    | <Notes.NoteViewController 0x10226ae00>, state: appeared, view: <UIView: 0x102839810>
+   | <Notes.NotesNavigationController 0x10301b400>, state: disappeared, view: <UILayoutContainerView: 0x103316100> not in the window
+   |    | <Notes.SettingsViewController 0x103812000>, state: disappeared, view: (view not loaded)
+   + <Notes.NotesNavigationController 0x104378400>, state: appeared, view: <UILayoutContainerView: 0x1048f14c0>, presented with: <_UIPageSheetPresentationController: 0x1048f4ff0>
+   |    | <_TtGC5Notes17HostingControllerVS_11AccountView_ 0x104176000>, state: appeared, view: <_TtGC7SwiftUI14_UIHostingViewV5Notes11AccountView_: 0x1048e5a90>

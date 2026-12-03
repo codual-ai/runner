@@ -1,0 +1,5 @@
+<NotesTabBarController 0x101019c00>, state: appeared, view: <UILayoutContainerView: 0x101104b70>
+   | <Notes.NotesNavigationController 0x10301b400>, state: appearing, view: <UILayoutContainerView: 0x103316100>
+   |    | <Notes.SettingsViewController 0x103812000>, state: appearing, view: <UIView: 0x1032b6110>
+   | <Notes.NotesNavigationController 0x102815000>, state: disappearing, view: <UILayoutContainerView: 0x10280afa0>
+   |    | <Notes.NotesListViewController 0x102011a00>, state: disappearing, view: <UIView: 0x10230a200>

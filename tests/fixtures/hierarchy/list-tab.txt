@@ -1,0 +1,18 @@
+(lldb) process attach --pid 4242
+Process 4242 stopped
+* thread #1, queue = 'com.apple.main-thread', stop reason = signal SIGSTOP
+    frame #0: 0x0000000100a5cb70 libsystem_kernel.dylib`mach_msg2_trap + 8
+->  0x100a5cb70 <+8>: ret
+Target 0: (Notes) stopped.
+(lldb) expr -l objc -O -- [[[[UIApplication sharedApplication] keyWindow] rootViewController] _printHierarchy]
+<NotesTabBarController 0x101019c00>, state: appeared, view: <UILayoutContainerView: 0x101104b70>
+   | <Notes.NotesNavigationController 0x102815000>, state: appeared, view: <UILayoutContainerView: 0x10280afa0>
+   |    | <Notes.NotesListViewController 0x102011a00>, state: appeared, view: <UIView: 0x10230a200>
+   |    |    | <Notes.NoteFiltersViewController 0x1028ac600>, state: appeared, view: <UIView: 0x1028a8c00>
+   |    |    | <Notes.PinnedNotesViewController 0x1028c6a00>, state: appeared, view: <UICollectionView: 0x10292c000>
+   |    |    | <Notes.AllNotesViewController 0x102090000>, state: disappeared, view: <UICollectionView: 0x102096a00> not in the window
+   | <Notes.NotesNavigationController 0x10301b400>, state: disappeared, view: <UILayoutContainerView: 0x103316100> not in the window
+   |    | <Notes.SettingsViewController 0x103812000>, state: disappeared, view: (view not loaded)
+
+(lldb) detach
+Process 4242 detached
