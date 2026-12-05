@@ -34,7 +34,7 @@ describe("findApp", () => {
   });
 
   it("refuses a folder with no Xcode project, or two", async () => {
-    await expect(findApp(await appFolder())).rejects.toThrow(/No .xcodeproj or .xcworkspace/);
+    await expect(findApp(await appFolder())).rejects.toThrow(/no app in this folder/);
     const twoProjects = await appFolder("One.xcodeproj", "Two.xcodeproj");
     await expect(findApp(twoProjects)).rejects.toThrow(/Found One.xcodeproj, Two.xcodeproj/);
   });

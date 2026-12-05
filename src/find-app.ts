@@ -32,7 +32,9 @@ async function findContainer(folder: string): Promise<IosApp["container"]> {
   if (workspaces.length > 0) return { kind: "workspace", path: path.join(folder, onlyOne(workspaces)) };
   const projects = names.filter((name) => name.endsWith(".xcodeproj"));
   if (projects.length > 0) return { kind: "project", path: path.join(folder, onlyOne(projects)) };
-  throw new Error("No .xcodeproj or .xcworkspace in this folder. Run this in your iOS app's folder.");
+  throw new Error(
+    "There's no app in this folder: no .xcodeproj or .xcworkspace. Run this in your mobile app's folder.",
+  );
 }
 
 function onlyOne(names: readonly string[]): string {

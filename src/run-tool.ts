@@ -42,7 +42,8 @@ export async function runTool(
   // Checked apart from the result, since a tool may exit cleanly when told to stop.
   if (hasTimedOut) throw new Error(`${command} timed out after ${duration(timeoutMs)}.`);
   if (result.ok) return result.stdout;
-  const advice = xcodeAdvice(tool, result.error);
+  const advice =
+    result.error instanceof Error ? adviseOnXcode(tool, outputOf(result.error, "stderr")) : undefined;
   if (advice !== undefined) throw new Error(advice, { cause: result.error });
   throw new Error(`${command} failed:\n${lastLines(result.error)}`, { cause: result.error });
 }
@@ -53,11 +54,13 @@ const NO_TOOLS = ["no developer tools were found", "invalid active developer pat
 // Only simctl: xcrun says the same of any tool it can't find, such as one a build script misspells.
 const NO_FULL_XCODE = ["is a command line tools instance", 'unable to find utility "simctl"'];
 
-/** What to install or select when a tool failed because Xcode isn't there or isn't the one in use; else undefined. */
-function xcodeAdvice(tool: string, error: unknown): string | undefined {
-  if (!(error instanceof Error)) return undefined;
-  const stderr = outputOf(error, "stderr").toLowerCase();
-  const says = (markers: readonly string[]) => markers.some((marker) => stderr.includes(marker));
+/**
+ * What to install or select when `tool` failed because Xcode isn't there or isn't the one in use, read from what it
+ * wrote to stderr; undefined for any other failure.
+ */
+export function adviseOnXcode(tool: string, stderr: string): string | undefined {
+  const said = stderr.toLowerCase();
+  const says = (markers: readonly string[]) => markers.some((marker) => said.includes(marker));
   if (says([`spawn ${tool.toLowerCase()} enoent`, ...NO_TOOLS])) {
     return `${tool} wasn't found. Xcode's command-line tools are needed: install Xcode, then run xcode-select --install.`;
   }

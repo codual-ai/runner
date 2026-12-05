@@ -79,7 +79,7 @@ export function builtApp(targets: z.infer<typeof settingsSchema>): BuiltApp {
     .filter((settings) => settings.WRAPPER_EXTENSION === "app");
   const [only, ...others] = apps;
   if (only === undefined)
-    throw new Error("The scheme builds no app. Pick a scheme that builds your iOS app.");
+    throw new Error("The scheme builds no app. Pick a scheme that builds your mobile app.");
   if (others.length > 0) {
     const names = apps.map((settings) => settings.FULL_PRODUCT_NAME).join(", ");
     throw new Error(`The scheme builds several apps (${names}). Pick a scheme that builds one.`);
