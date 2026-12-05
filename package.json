@@ -1,6 +1,6 @@
 {
   "name": "@codual/runner",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Builds your mobile app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
   "repository": {
     "type": "git",
