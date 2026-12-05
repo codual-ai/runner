@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ownSimulator, pickRuntime, type Runtime, shutdown } from "../src/simulator.js";
+import { launch, ownSimulator, pickRuntime, type Runtime, shutdown } from "../src/simulator.js";
 import { devicesReply, fakeTools, TEST_SIMULATOR } from "./helpers/fake-tools.js";
 
 const runtime = (version: string, isAvailable = true): Runtime => ({
@@ -64,5 +64,15 @@ describe("pickRuntime", () => {
     expect(() => pickRuntime([runtime("26.0"), runtime("18.6", false)], "18.5")).toThrow(
       /No iOS 18 simulator/,
     );
+  });
+});
+
+describe("launch", () => {
+  it.each(["", "1ST", "MY-VAR", "A=B", "DÉJÀ"])("refuses %j as an app environment variable", async (name) => {
+    const calls = await fakeTools([]);
+    await expect(launch("MINE", "ai.habits", undefined, { environment: { [name]: "1" } })).rejects.toThrow(
+      "use letters, digits and underscores, not starting with a digit",
+    );
+    expect(await calls()).toEqual([]);
   });
 });

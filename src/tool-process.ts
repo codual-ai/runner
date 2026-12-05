@@ -22,14 +22,21 @@ const MAX_LINE_LENGTH = 1_000_000;
 const MAX_STDERR_LENGTH = 2_000;
 /** How long after the tool exits its last output is waited for, before its pipes are closed. */
 const LAST_OUTPUT_MS = 500;
-/** Starts `tool` without a shell and calls `onLine` with each line it writes to stdout. */
+/**
+ * Starts `tool` without a shell and calls `onLine` with each line it writes to stdout. It runs with `environment`, or
+ * with this process's own.
+ */
 export function startTool(
   tool: string,
   args: readonly string[],
   onLine: (line: string) => void,
+  environment: NodeJS.ProcessEnv = process.env,
 ): ToolProcess {
   const supervisor = supervised(tool, args);
-  const child = spawn(supervisor.command, supervisor.args, { stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(supervisor.command, supervisor.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: environment,
+  });
   const lines = lineSplitter(onLine);
   child.stdout.setEncoding("utf8").on("data", lines.write).on("close", lines.end);
   let stderr = "";

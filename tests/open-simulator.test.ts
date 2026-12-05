@@ -74,6 +74,35 @@ describe("the runner's simulator", () => {
     ]);
     await simulator.release();
   });
+
+  it("launches the app with the given arguments and environment, keeping this process's environment as it was", async () => {
+    const owner = await testOwner();
+    const calls = await fakeTools([DEVICES]);
+    const simulator = await openSimulator(owner);
+    const ownEnvironment = { ...process.env };
+    const environment = { DYLD_INSERT_LIBRARIES: "/tmp/Library Folder/capture.dylib" };
+    await simulator.launch("ai.habits", () => {}, { arguments: ["-demo"], environment }).exited;
+    await simulator.release();
+    const launched = (await calls()).find((call) => call[2] === "launch");
+    expect(launched?.slice(-2)).toEqual([
+      "-demo",
+      "SIMCTL_CHILD_DYLD_INSERT_LIBRARIES=/tmp/Library Folder/capture.dylib",
+    ]);
+    expect(process.env).toEqual(ownEnvironment);
+  });
+
+  it("adds nothing to the app's environment when none is given", async () => {
+    const owner = await testOwner();
+    const calls = await fakeTools([DEVICES]);
+    const simulator = await openSimulator(owner);
+    await simulator.launch("ai.habits", () => {}).exited;
+    await simulator.release();
+    const launched = (await calls()).find((call) => call[2] === "launch");
+    const inherited = Object.entries(process.env)
+      .filter(([name]) => name.startsWith("SIMCTL_CHILD_"))
+      .map(([name, value]) => `${name}=${value}`);
+    expect(launched?.filter((part) => part.startsWith("SIMCTL_CHILD_"))).toEqual(inherited);
+  });
 });
 
 describe("the UI-test helper", () => {

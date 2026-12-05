@@ -21,9 +21,10 @@ export interface Simulator {
   install(app: BuiltApp, signal?: AbortSignal): Promise<void>;
   /**
    * Launches the app, quitting a copy already running, and passes on each line it prints to stdout or stderr until
-   * it exits or is stopped. simctl's first line names the app's process.
+   * it exits or is stopped. simctl's first line names the app's process. `options` adds arguments and environment
+   * variables for the app.
    */
-  launch(bundleId: string, onLine: (line: string) => void): ToolProcess;
+  launch(bundleId: string, onLine: (line: string) => void, options?: simctl.LaunchOptions): ToolProcess;
   /** Quits the app; fails when it isn't running. */
   terminate(bundleId: string): Promise<void>;
   /** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */
@@ -50,7 +51,7 @@ export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise
     boot: (signal) => simctl.boot(udid, signal),
     show: (signal) => simctl.show(udid, signal),
     install: (app, signal) => simctl.install(udid, app, signal),
-    launch: (bundleId, onLine) => simctl.launchWithOutput(udid, bundleId, onLine),
+    launch: (bundleId, onLine, options) => simctl.launchWithOutput(udid, bundleId, onLine, options),
     terminate: (bundleId) => simctl.terminate(udid, bundleId),
     async screenshot(file, signal) {
       const capture = () => simctl.captureScreen(udid, cacheDir, signal);

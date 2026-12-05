@@ -46,6 +46,8 @@ try {
 `{ launch: { arguments, environment } }` to launch the app with arguments and environment variables, or a function
 that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). New builds
 install over the app already there, so what it stored, such as a signed-in session, is kept.
+`simulator.launch(bundleId, onLine, { arguments, environment })` takes the same options; the variables are set for
+the app only.
 
 Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless you pass `cacheDir`; the lock
 always lives in `~/Library/Caches/codual-runner/locks`, so it holds whatever the cache. Every tool the runner

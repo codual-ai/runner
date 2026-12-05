@@ -98,6 +98,19 @@ export interface LaunchOptions {
 
 // simctl passes a variable named SIMCTL_CHILD_<NAME> on to the app as <NAME>.
 const CHILD_PREFIX = "SIMCTL_CHILD_";
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** This process's environment plus the app's variables, prefixed so simctl passes them on to the app only. */
+function launchEnvironment(environment: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
+  const childEnvironment = Object.entries(environment).map(([name, value]) => {
+    if (!VARIABLE_NAME.test(name))
+      throw new Error(
+        `"${name}" can't be an app environment variable: use letters, digits and underscores, not starting with a digit.`,
+      );
+    return [`${CHILD_PREFIX}${name}`, value];
+  });
+  return { ...process.env, ...Object.fromEntries(childEnvironment) };
+}
 
 /** Launches the app, quitting a copy already running, and returns once it has started. */
 export async function launch(
@@ -106,11 +119,8 @@ export async function launch(
   signal?: AbortSignal,
   { arguments: launchArguments = [], environment = {} }: LaunchOptions = {},
 ): Promise<void> {
-  const childEnvironment = Object.fromEntries(
-    Object.entries(environment).map(([name, value]) => [`${CHILD_PREFIX}${name}`, value]),
-  );
   const args = ["simctl", "launch", "--terminate-running-process", udid, bundleId, ...launchArguments];
-  await runTool("xcrun", args, SIMCTL_TIMEOUT_MS, signal, { ...process.env, ...childEnvironment });
+  await runTool("xcrun", args, SIMCTL_TIMEOUT_MS, signal, launchEnvironment(environment));
 }
 
 /**
@@ -121,10 +131,19 @@ export function launchWithOutput(
   udid: string,
   bundleId: string,
   onLine: (line: string) => void,
+  { arguments: launchArguments = [], environment = {} }: LaunchOptions = {},
 ): ToolProcess {
   // A pseudo-terminal makes the app's output line-buffered, so lines arrive as they're printed.
-  const args = ["simctl", "launch", "--console-pty", "--terminate-running-process", udid, bundleId];
-  return startTool("xcrun", args, onLine);
+  const args = [
+    "simctl",
+    "launch",
+    "--console-pty",
+    "--terminate-running-process",
+    udid,
+    bundleId,
+    ...launchArguments,
+  ];
+  return startTool("xcrun", args, onLine, launchEnvironment(environment));
 }
 
 /** Quits the app; fails when it isn't running. */
