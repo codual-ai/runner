@@ -8,8 +8,8 @@ import { buildHelper } from "../src/helper.js";
 import { createRunner } from "../src/runner.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
-// Builds and opens a real iOS app, so it only runs when asked: CONSTELLATION_E2E_APP=/path/to/app pnpm test
-const APP_FOLDER = process.env.CONSTELLATION_E2E_APP;
+// Builds and opens a real iOS app, so it only runs when asked: CODUAL_RUNNER_E2E_APP=/path/to/app pnpm test
+const APP_FOLDER = process.env.CODUAL_RUNNER_E2E_APP;
 const TEN_MINUTES_MS = 600_000;
 
 const SECRET = "dummy-secret-5b1f";

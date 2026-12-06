@@ -4,8 +4,7 @@
   "description": "Builds your mobile app and runs it on a simulator of its own: launch it, read its output and screen, tap, swipe and type.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/codual-ai/constellation.git",
-    "directory": "packages/runner"
+    "url": "git+https://github.com/codual-ai/runner.git"
   },
   "license": "Apache-2.0",
   "type": "module",
@@ -13,7 +12,6 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "codual-runner-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
@@ -34,9 +32,20 @@
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"fs.copyFileSync('src/supervisor-process.cjs','dist/supervisor-process.cjs')\"",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit",
-    "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "prepack": "pnpm build"
   },
   "dependencies": {
     "zod": "4.6.7"
-  }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  },
+  "packageManager": "pnpm@10.15.0"
 }
