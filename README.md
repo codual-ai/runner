@@ -1,7 +1,7 @@
 # @codual/runner
 
 Builds your mobile app and runs it on a simulator of its own: launch it and read what it prints, read its screen,
-tap, swipe and type, and take screenshots. Codual's developer tools share it.
+tap, swipe and type, and take screenshots. It powers Codual Replay, Codual Constellation and other Codual tools.
 
 It creates and uses its own simulator, named after your tool (`Codual <name> iPhone`), and never boots, changes
 or shuts down any other. One run at a time holds it; a second run fails with a plain message until the first is
@@ -87,6 +87,10 @@ know the element that was tapped earlier, check `isPasswordField(target)` yourse
 
 iOS, on the iOS Simulator, today.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as [SECURITY.md](SECURITY.md) says.
+
 ## License
 
-Apache-2.0.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

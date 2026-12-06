@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to `@codual/runner` are listed here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+### Changed
+
+- Runner moved to its own repo, `codual-ai/runner`.
+
+## 0.3.1 - 2026-12-05
+
+### Added
+
+- `simulator.launch(bundleId, onLine, { arguments, environment })` launches the app with arguments and environment
+  variables, as `openApp` does; variable names are checked, and are only set for the app.
+- `adviseOnXcode(tool, stderr)`: what to install or select when a tool failed because Xcode isn't there, the same
+  advice the runner gives for its own tools.
+
+### Changed
+
+- Messages say "your mobile app", and a folder with no app says so plainly.
+
+## 0.3.0 - 2026-12-02
+
+### Added
+
+- `openApp`'s `launch` may be a function, called as the app is launched.
+- A tool that fails because Xcode is missing, or only its command-line tools are in use, says what to install or
+  select.
+
+### Changed
+
+- `openApp` finds the app in the folder before claiming or creating the simulator.
+- A tool that leaves a process holding its output open no longer keeps the runner waiting.
+- The UI-test helper's bundle id is now `ai.codual.runner.helper`, as it serves every tool.
+
+## 0.2.0 - 2026-12-02
+
+### Added
+
+- `openApp(folder, { launch: { arguments, environment } })` launches the app with arguments and environment
+  variables.
+- Sign-in checks shared by Codual's tools: `isPasswordField` and `hasPasswordField` find a password field by its
+  element type, and `checkTyping(text, screen, { into })` says why text may not be typed (`"password-field"` or
+  `"field-hop"`).
+
+### Changed
+
+- Installs keep the app already there, and what it stored.
+
+### Security
+
+- Xcode no longer saves the terminal's environment when the UI-test helper is built or run, nor the variables named
+  in `createRunner({ secretVariables })` when an app is built. Other variables are still saved when an app is built.
+  Older versions may have saved any of them: deleting the runner's whole cache folder while nothing is running clears
+  them, and the next builds start fresh.
+
+## 0.1.0 - 2026-11-30
+
+### Added
+
+- First release, published for Codual's other tools too: `createRunner({ name })` builds an iOS app and runs it on
+  that tool's own simulator, with a lock so one run holds it at a time. It launches the app with its printed output
+  passed on line by line, reads the screen, taps, swipes, types and takes settled screenshots through a UI-test
+  helper that ships inside the package, and stops every tool it starts when its process ends, even when killed.

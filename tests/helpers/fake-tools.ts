@@ -40,7 +40,7 @@ if (reply.hangMs) setTimeout(() => {}, reply.hangMs);
 
 /** A new empty folder, removed after the test. */
 export async function tempFolder(): Promise<string> {
-  const folder = await mkdtemp(path.join(tmpdir(), "constellation-test-"));
+  const folder = await mkdtemp(path.join(tmpdir(), "codual-runner-test-"));
   folders.push(folder);
   return folder;
 }
