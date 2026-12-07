@@ -9,6 +9,7 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 ### Changed
 
 - Runner moved to its own repo, `codual-ai/runner`.
+- The unreleased UIKit current-screen reader moved to Constellation's code linking, where it's used.
 
 ## 0.3.1 - 2026-12-05
 
