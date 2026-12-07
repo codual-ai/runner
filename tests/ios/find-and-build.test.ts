@@ -1,10 +1,10 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { builtApp, derivedDataFor, targetArgs } from "../src/build.js";
-import { findApp, pickScheme } from "../src/find-app.js";
-import { runTool } from "../src/run-tool.js";
-import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
+import { builtApp, derivedDataFor, targetArgs } from "../../src/ios/build.js";
+import { findApp, pickScheme } from "../../src/ios/find-app.js";
+import { runTool } from "../../src/run-tool.js";
+import { fakeTools, tempFolder } from "../helpers/fake-tools.js";
 
 const CACHE = "/caches/codual-test";
 

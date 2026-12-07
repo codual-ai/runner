@@ -4,11 +4,11 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { SIMULATOR_DESTINATION } from "../build.js";
 import { helperEnvironment } from "../environment.js";
 import { runTool } from "../run-tool.js";
 import type { PreparedDriver, ScreenDriver } from "../screen-driver.js";
 import { KILL_NOW, supervised } from "../supervisor.js";
+import { SIMULATOR_DESTINATION } from "./build.js";
 import { compactScreen, helperElementSchema } from "./xcuitest-elements.js";
 
 // Next to dist/ and src/ alike, so it is found inside the installed package.

@@ -1,4 +1,4 @@
-import type { BuiltApp } from "./build.js";
+import type { BuiltApp } from "./app-builder.js";
 import type { ToolProcess } from "./tool-process.js";
 
 /** What the app is launched with: arguments after its bundle id, and variables added to its environment. */

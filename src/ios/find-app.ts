@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { runTool } from "./run-tool.js";
+import { runTool } from "../run-tool.js";
 
 /** An iOS app's Xcode container and the scheme that builds it. */
 export interface IosApp {

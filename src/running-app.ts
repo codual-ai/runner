@@ -1,6 +1,7 @@
-import { type BuiltApp, build } from "./build.js";
+import type { BuiltApp } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
-import { findApp, type IosApp } from "./find-app.js";
+import type { IosApp } from "./ios/find-app.js";
+import { xcodeBuilder } from "./ios/xcode-builder.js";
 import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { claimDevice, writeSettledScreenshot } from "./open-simulator.js";
 import type { Owner } from "./owner.js";
@@ -36,7 +37,8 @@ export async function openApp(
   { signal, launch: launchOptions }: OpenOptions = {},
 ): Promise<RunningApp> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing.
-  const app = await findApp(folder, signal);
+  const builder = xcodeBuilder(owner);
+  const app = await builder.find(folder, signal);
   const device = await claimDevice(owner, signal);
   const shutDownAndRelease = async () => {
     try {
@@ -55,7 +57,7 @@ export async function openApp(
   });
   try {
     const [built, prepared] = await bothBuilt(
-      build(app, owner, signal),
+      builder.build(app, signal),
       prepareXcuitestDriver(owner.cacheDir, signal),
     );
     await device.boot(signal);
