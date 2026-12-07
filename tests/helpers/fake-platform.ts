@@ -1,0 +1,63 @@
+import type { BuiltApp } from "../../src/app-builder.js";
+import type { Device, LaunchOptions } from "../../src/device.js";
+import type { Platform } from "../../src/platform.js";
+import type { ScreenDriver } from "../../src/screen-driver.js";
+
+export interface FakeApp {
+  folder: string;
+}
+
+/** Steps a test makes fail or wait; each call is recorded before its step runs. */
+export type FakeSteps = Partial<
+  Record<"build" | "prepareDriver" | "install" | "shutDown" | "stop", () => Promise<void>>
+>;
+
+const BUILT: BuiltApp = { appPath: "/products/Habits.app", bundleId: "ai.habits" };
+
+/** A platform held in memory: it builds, launches and drives nothing, and records each call in order. */
+export function fakePlatform(steps: FakeSteps = {}) {
+  const calls: string[] = [];
+  const launches: (LaunchOptions | undefined)[] = [];
+  const step = async (name: string, run = steps[name as keyof FakeSteps]) => {
+    calls.push(name);
+    await run?.();
+  };
+  const driver: ScreenDriver = {
+    describeScreen: async () => [],
+    tap: () => step("tap"),
+    swipe: () => step("swipe"),
+    typeText: () => step("typeText"),
+    stop: () => step("stop"),
+  };
+  const device: Device = {
+    id: "FAKE",
+    boot: () => step("boot"),
+    show: () => step("show"),
+    install: () => step("install"),
+    launch: (_appId, options) => {
+      launches.push(options);
+      return step("launch");
+    },
+    launchWithOutput: () => {
+      throw new Error("The fake device doesn't launch with output.");
+    },
+    terminate: () => step("terminate"),
+    captureScreen: async () => new Uint8Array(),
+    shutDown: () => step("shutDown"),
+  };
+  const platform: Platform<FakeApp> = {
+    builder: () => ({
+      find: async (folder) => ({ folder }),
+      build: async () => {
+        await step("build");
+        return BUILT;
+      },
+    }),
+    ownDevice: async () => device,
+    prepareDriver: async () => {
+      await step("prepareDriver");
+      return { start: async () => driver };
+    },
+  };
+  return { platform, calls, launches };
+}

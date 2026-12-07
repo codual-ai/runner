@@ -1,0 +1,89 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { describe, expect, it } from "vitest";
+import { lockSimulator } from "../src/lock.js";
+import { openSimulator } from "../src/open-simulator.js";
+import { openApp } from "../src/running-app.js";
+import { fakePlatform } from "./helpers/fake-platform.js";
+import { testOwner } from "./helpers/fake-tools.js";
+
+const freeLock = async (owner: Awaited<ReturnType<typeof testOwner>>) =>
+  (await lockSimulator(owner.lockFile, owner.name))();
+
+describe("opening an app on any platform", () => {
+  it("builds and prepares the driver, then boots, installs, launches and starts it", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform();
+    await (await openApp(owner, platform, "/habits")).close();
+    expect(calls.slice(0, 2).sort()).toEqual(["build", "prepareDriver"]);
+    expect(calls.slice(2)).toEqual(["boot", "install", "launch", "stop", "shutDown"]);
+  });
+
+  it("holds the device until closed, and closes once however often it's asked", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform();
+    const running = await openApp(owner, platform, "/habits");
+    await expect(lockSimulator(owner.lockFile, owner.name)).rejects.toThrow(/Another Test run/);
+    await Promise.all([running.close(), running.close()]);
+    expect(calls.filter((call) => call === "shutDown")).toHaveLength(1);
+    await freeLock(owner);
+  });
+
+  it("shuts down and frees the device when installing fails, and says why, even if shutting down fails", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform({
+      install: () => Promise.reject(new Error("Invalid bundle")),
+      shutDown: () => Promise.reject(new Error("Unable to shut down")),
+    });
+    await expect(openApp(owner, platform, "/habits")).rejects.toThrow("Invalid bundle");
+    expect(calls).not.toContain("launch");
+    expect(calls.filter((call) => call === "shutDown")).toHaveLength(1);
+    await freeLock(owner);
+  });
+
+  it("still shuts down and frees the device when stopping the driver fails", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform({ stop: () => Promise.reject(new Error("The helper hung.")) });
+    const running = await openApp(owner, platform, "/habits");
+    await expect(running.close()).rejects.toThrow("The helper hung.");
+    expect(calls).toContain("shutDown");
+    await freeLock(owner);
+  });
+
+  it("lets the driver's build finish before freeing the device when the app's build fails", async () => {
+    const owner = await testOwner();
+    let isDriverBuilt = false;
+    const { platform } = fakePlatform({
+      build: () => Promise.reject(new Error("error: no Swift")),
+      prepareDriver: async () => {
+        await delay(200);
+        isDriverBuilt = true;
+      },
+    });
+    await expect(openApp(owner, platform, "/habits")).rejects.toThrow("error: no Swift");
+    expect(isDriverBuilt).toBe(true);
+    await freeLock(owner);
+  });
+
+  it("makes the launch options with the given function once the app is installed", async () => {
+    const owner = await testOwner();
+    const { platform, calls, launches } = fakePlatform();
+    let doneBefore: string[] = [];
+    const fresh = { environment: { FRESH: "1" } };
+    const launch = async () => {
+      doneBefore = [...calls];
+      return fresh;
+    };
+    await (await openApp(owner, platform, "/habits", { launch })).close();
+    expect(doneBefore).toContain("install");
+    expect(doneBefore).not.toContain("launch");
+    expect(launches).toEqual([fresh]);
+  });
+
+  it("frees the device when it can't be got", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const broken = { ...platform, ownDevice: () => Promise.reject(new Error("No device")) };
+    await expect(openSimulator(owner, broken)).rejects.toThrow("No device");
+    await freeLock(owner);
+  });
+});

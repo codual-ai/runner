@@ -1,22 +1,19 @@
 import { writeFile } from "node:fs/promises";
 import type { BuiltApp } from "./app-builder.js";
 import type { Device, LaunchOptions } from "./device.js";
-import type { IosApp } from "./ios/find-app.js";
-import { ownSimulatorDevice } from "./ios/simulator-device.js";
-import { xcodeBuilder } from "./ios/xcode-builder.js";
-import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { lockSimulator } from "./lock.js";
 import type { Owner } from "./owner.js";
+import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
 import { type Helper, withTapElement } from "./screen-driver.js";
 import { settledCapture } from "./settle.js";
 import type { ToolProcess } from "./tool-process.js";
 
 /** The tool's own simulator, held by this process until released; builds happen under the same hold. */
-export interface Simulator {
+export interface Simulator<App> {
   udid: string;
   /** Builds the app for the simulator, into the runner's cache so the next build is incremental. */
-  build(app: IosApp, signal?: AbortSignal): Promise<BuiltApp>;
+  build(app: App, signal?: AbortSignal): Promise<BuiltApp>;
   /** Boots it if needed and waits; fixes the status bar so screenshots only differ by screen. */
   boot(signal?: AbortSignal): Promise<void>;
   /** Brings it up in the Simulator app, so a user can watch or try the app by hand. */
@@ -47,14 +44,16 @@ export interface HeldDevice extends Device {
 }
 
 /** Claims the owner's device for this process, creating it the first time; fails while another run holds it. */
-export async function claimDevice(owner: Owner, signal?: AbortSignal): Promise<HeldDevice> {
+export async function claimDevice<App>(
+  owner: Owner,
+  platform: Platform<App>,
+  signal?: AbortSignal,
+): Promise<HeldDevice> {
   const release = runOnce(await lockSimulator(owner.lockFile, owner.name));
-  const device = await ownSimulatorDevice(owner.simulatorName, owner.cacheDir, signal).catch(
-    async (error: unknown) => {
-      await release();
-      throw error;
-    },
-  );
+  const device = await platform.ownDevice(owner, signal).catch(async (error: unknown) => {
+    await release();
+    throw error;
+  });
   return { ...device, release };
 }
 
@@ -68,12 +67,15 @@ export async function writeSettledScreenshot(
 }
 
 /** Claims the owner's simulator for this process, creating it the first time; fails while another run holds it. */
-export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise<Simulator> {
-  const { cacheDir } = owner;
-  const device = await claimDevice(owner, signal);
+export async function openSimulator<App>(
+  owner: Owner,
+  platform: Platform<App>,
+  signal?: AbortSignal,
+): Promise<Simulator<App>> {
+  const device = await claimDevice(owner, platform, signal);
   return {
     udid: device.id,
-    build: xcodeBuilder(owner).build,
+    build: platform.builder(owner).build,
     boot: device.boot,
     show: device.show,
     install: device.install,
@@ -81,7 +83,7 @@ export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise
     terminate: device.terminate,
     screenshot: (file, signal) => writeSettledScreenshot(device, file, signal),
     async startHelper(bundleId, signal) {
-      const driver = await prepareXcuitestDriver(cacheDir, signal);
+      const driver = await platform.prepareDriver(owner, signal);
       return withTapElement(await driver.start(device, bundleId, signal));
     },
     shutDown: device.shutDown,
