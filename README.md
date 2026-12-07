@@ -18,35 +18,38 @@ Needs macOS with Xcode and an iOS simulator runtime, and Node.js 22.12 or later.
 ## Example
 
 ```ts
-import { createRunner, findApp, formatScreen } from "@codual/runner";
+import { createRunner, formatScreen } from "@codual/runner";
 
-const runner = createRunner({ name: "MyTool" }); // its simulator is "Codual MyTool iPhone"
-const app = await findApp("path/to/MyApp");
-const simulator = await runner.openSimulator();
+const runner = createRunner({ name: "MyTool" }); // runner.deviceName is "Codual MyTool iPhone"
+const app = await runner.findApp("path/to/MyApp");
+const device = await runner.openDevice();
 try {
-  const built = await simulator.build(app);
-  await simulator.boot();
-  await simulator.install(built);
-  const launched = simulator.launch(built.bundleId, (line) => console.log(line));
-  const helper = await simulator.startHelper(built.bundleId);
+  const built = await device.build(app);
+  await device.boot();
+  await device.install(built);
+  const launched = device.launch(built.appId, (line) => console.log(line));
+  const driver = await device.startDriver(built.appId);
   try {
-    console.log(formatScreen(await helper.describeScreen()));
-    await helper.tapElement("Continue");
-    await simulator.screenshot("screen.png");
+    console.log(formatScreen(await driver.describeScreen()));
+    await driver.tapElement("Continue");
+    await device.screenshot("screen.png");
   } finally {
-    await helper.stop();
+    await driver.stop();
     await launched.stop();
   }
 } finally {
-  await simulator.release();
+  await device.release();
 }
 ```
+
+The names from 0.3 (`openSimulator`, `simulatorName`, `startHelper`, `udid`, `bundleId` and the free `findApp`)
+still work, and are deprecated.
 
 `runner.openApp(folder)` does all of this in one call and shuts the simulator down on `close()`. Pass
 `{ launch: { arguments, environment } }` to launch the app with arguments and environment variables, or a function
 that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). New builds
 install over the app already there, so what it stored, such as a signed-in session, is kept.
-`simulator.launch(bundleId, onLine, { arguments, environment })` takes the same options; the variables are set for
+`device.launch(appId, onLine, { arguments, environment })` takes the same options; the variables are set for
 the app only.
 
 Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless you pass `cacheDir`; the lock
@@ -69,14 +72,15 @@ Never type into a password field. Use these checks to pause and let the user sig
 ```ts
 import { checkTyping, hasPasswordField } from "@codual/runner";
 
-const screen = await helper.describeScreen();
+const screen = await driver.describeScreen();
 if (hasPasswordField(screen)) {
   // ask the user to sign in on the simulator
 }
 const refusal = checkTyping("hello", screen); // "password-field", "field-hop" or undefined
 ```
 
-A password field is known by its element type (`isPasswordField`), whatever its label says. `checkTyping` refuses
+A password field is known by the `isPassword` flag the screen reader sets (`isPasswordField`), whatever its label
+says. `checkTyping` refuses
 text after a return or tab, since it could reach the next field (`"field-hop"`), and any typing on a screen with a
 password field (`"password-field"`). Pass `{ into: field }`, one of this
 screen's own elements, to allow a plain text field beside a password field, with no return or tab at all; a

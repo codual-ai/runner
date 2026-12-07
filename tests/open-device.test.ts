@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iosPlatform } from "../src/ios/platform.js";
 import { lockSimulator } from "../src/lock.js";
-import { openSimulator } from "../src/open-simulator.js";
+import { openDevice } from "../src/open-device.js";
 import { devicesReply, fakeTools, TEST_SIMULATOR, testOwner } from "./helpers/fake-tools.js";
 
 afterEach(() => {
@@ -16,20 +16,18 @@ describe("the runner's simulator", () => {
     await fakeTools([
       { call: ["xcrun", "simctl", "list"], stderr: "CoreSimulator is broken\n", exitCode: 1 },
     ]);
-    await expect(openSimulator(owner, iosPlatform)).rejects.toThrow("CoreSimulator is broken");
+    await expect(openDevice(owner, iosPlatform)).rejects.toThrow("CoreSimulator is broken");
     await (await lockSimulator(owner.lockFile, owner.name))();
   });
 
   it("releases once, so a second release can't free the next run's hold", async () => {
     const owner = await testOwner();
     await fakeTools([DEVICES]);
-    const simulator = await openSimulator(owner, iosPlatform);
+    const simulator = await openDevice(owner, iosPlatform);
     await simulator.release();
-    const next = await openSimulator(owner, iosPlatform);
+    const next = await openDevice(owner, iosPlatform);
     await simulator.release();
-    await expect(openSimulator(owner, iosPlatform)).rejects.toThrow(
-      "Another Test run is using the simulator.",
-    );
+    await expect(openDevice(owner, iosPlatform)).rejects.toThrow("Another Test run is using the simulator.");
     await next.release();
   });
 
@@ -41,7 +39,7 @@ describe("the runner's simulator", () => {
       DEVICES,
       { call: ["xcodebuild", "build"], stderr: "error: no Swift\n", exitCode: 65 },
     ]);
-    const simulator = await openSimulator(owner, iosPlatform);
+    const simulator = await openDevice(owner, iosPlatform);
     const container = { kind: "project", path: "/habits/Habits.xcodeproj" } as const;
     await expect(simulator.build({ folder: "/habits", container, scheme: "Habits" })).rejects.toThrow(
       "no Swift",
@@ -58,7 +56,7 @@ describe("the runner's simulator", () => {
       DEVICES,
       { call: ["xcrun", "simctl", "launch"], stdout: "ai.habits: 4242\nHello\nBye\n", exitCode: 3 },
     ]);
-    const simulator = await openSimulator(owner, iosPlatform);
+    const simulator = await openDevice(owner, iosPlatform);
     const lines: string[] = [];
     const launched = simulator.launch("ai.habits", (line) => lines.push(line));
     expect(await launched.exited).toEqual({ code: 3, stderr: "" });
@@ -78,7 +76,7 @@ describe("the runner's simulator", () => {
   it("launches the app with the given arguments and environment, keeping this process's environment as it was", async () => {
     const owner = await testOwner();
     const calls = await fakeTools([DEVICES]);
-    const simulator = await openSimulator(owner, iosPlatform);
+    const simulator = await openDevice(owner, iosPlatform);
     const ownEnvironment = { ...process.env };
     const environment = { DYLD_INSERT_LIBRARIES: "/tmp/Library Folder/capture.dylib" };
     await simulator.launch("ai.habits", () => {}, { arguments: ["-demo"], environment }).exited;
@@ -94,7 +92,7 @@ describe("the runner's simulator", () => {
   it("adds nothing to the app's environment when none is given", async () => {
     const owner = await testOwner();
     const calls = await fakeTools([DEVICES]);
-    const simulator = await openSimulator(owner, iosPlatform);
+    const simulator = await openDevice(owner, iosPlatform);
     await simulator.launch("ai.habits", () => {}).exited;
     await simulator.release();
     const launched = (await calls()).find((call) => call[2] === "launch");

@@ -1,12 +1,16 @@
-export type { BuiltApp } from "./app-builder.js";
+export type { AppBuilder, BuiltApp } from "./app-builder.js";
 export {
   createRunner,
+  findApp,
+  type OpenedDevice,
   type Runner,
   type RunningApp,
   type Simulator,
 } from "./create-runner.js";
-export type { LaunchOptions } from "./device.js";
-export { findApp, type IosApp } from "./ios/find-app.js";
+export type { Device, LaunchOptions } from "./device.js";
+export type { IosApp } from "./ios/find-app.js";
+export type { Owner } from "./owner.js";
+export type { Platform } from "./platform.js";
 export { adviseOnXcode } from "./run-tool.js";
 export type { RunnerOptions } from "./runner.js";
 export type { OpenOptions } from "./running-app.js";
@@ -19,7 +23,7 @@ export {
   type Point,
   type ScreenElement,
 } from "./screen.js";
-export type { Helper } from "./screen-driver.js";
+export type { Helper, PreparedDriver, ScreenDriver } from "./screen-driver.js";
 export {
   checkTyping,
   hasPasswordField,

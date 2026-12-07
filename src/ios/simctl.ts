@@ -87,7 +87,11 @@ export async function show(udid: string, signal?: AbortSignal): Promise<void> {
 }
 
 /** Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. */
-export async function install(udid: string, app: BuiltApp, signal?: AbortSignal): Promise<void> {
+export async function install(
+  udid: string,
+  app: Pick<BuiltApp, "appPath">,
+  signal?: AbortSignal,
+): Promise<void> {
   await simctl(["install", udid, app.appPath], signal);
 }
 

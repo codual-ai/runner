@@ -1,4 +1,4 @@
-import { openSimulator, type Simulator } from "./open-simulator.js";
+import { type OpenedDevice, openDevice, type Simulator } from "./open-device.js";
 import { ownerFor } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { type OpenOptions, openApp, type RunningApp } from "./running-app.js";
@@ -14,9 +14,15 @@ export interface RunnerOptions {
 
 /** Builds apps and runs them on one tool's own device. */
 export interface Runner<App> {
-  /** The only simulator this runner boots, changes or shuts down: "Codual <name> iPhone". */
+  /** The only device this runner boots, changes or shuts down, such as "Codual <name> iPhone". */
+  deviceName: string;
+  /** @deprecated Use `deviceName`. */
   simulatorName: string;
-  /** Claims the runner's simulator for this process, creating it the first time; fails while another run holds it. */
+  /** The app in `folder`; fails with a plain message when there is none, or several. */
+  findApp(folder: string, signal?: AbortSignal): Promise<App>;
+  /** Claims the runner's device for this process, creating it the first time; fails while another run holds it. */
+  openDevice(signal?: AbortSignal): Promise<OpenedDevice<App>>;
+  /** @deprecated Use `openDevice`. */
   openSimulator(signal?: AbortSignal): Promise<Simulator<App>>;
   /** Builds the app in `folder`, launches it and starts the UI-test helper, holding the simulator until closed. */
   openApp(folder: string, options?: OpenOptions): Promise<RunningApp<App>>;
@@ -28,8 +34,11 @@ export function runnerOn<App>(
 ): Runner<App> {
   const owner = ownerFor(name, cacheDir, secretVariables);
   return {
+    deviceName: owner.simulatorName,
     simulatorName: owner.simulatorName,
-    openSimulator: (signal) => openSimulator(owner, platform, signal),
+    findApp: platform.builder(owner).find,
+    openDevice: (signal) => openDevice(owner, platform, signal),
+    openSimulator: (signal) => openDevice(owner, platform, signal),
     openApp: (folder, options) => openApp(owner, platform, folder, options),
   };
 }

@@ -15,7 +15,7 @@ export interface Device {
   /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
   /** Installs over the copy already there, so what the app stored is kept. */
-  install(app: BuiltApp, signal?: AbortSignal): Promise<void>;
+  install(app: Pick<BuiltApp, "appPath">, signal?: AbortSignal): Promise<void>;
   /** Launches the app, quitting a copy already running, and returns once it has started. */
   launch(appId: string, options?: LaunchOptions, signal?: AbortSignal): Promise<void>;
   /** Launches like `launch`, then passes on each line the app prints until it exits or is stopped. */

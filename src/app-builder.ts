@@ -1,6 +1,9 @@
 /** The app built for a device: where its build is, and the app's id. */
 export interface BuiltApp {
   appPath: string;
+  /** The app's id on the device, such as its bundle id. */
+  appId: string;
+  /** @deprecated Use `appId`. */
   bundleId: string;
 }
 

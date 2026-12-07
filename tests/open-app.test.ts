@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { lockSimulator } from "../src/lock.js";
-import { openSimulator } from "../src/open-simulator.js";
+import { openDevice } from "../src/open-device.js";
 import { openApp } from "../src/running-app.js";
 import { fakePlatform } from "./helpers/fake-platform.js";
 import { testOwner } from "./helpers/fake-tools.js";
@@ -83,7 +83,7 @@ describe("opening an app on any platform", () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();
     const broken = { ...platform, ownDevice: () => Promise.reject(new Error("No device")) };
-    await expect(openSimulator(owner, broken)).rejects.toThrow("No device");
+    await expect(openDevice(owner, broken)).rejects.toThrow("No device");
     await freeLock(owner);
   });
 });
