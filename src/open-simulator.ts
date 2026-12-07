@@ -1,12 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import { type BuiltApp, build } from "./build.js";
+import type { Device, LaunchOptions } from "./device.js";
 import type { IosApp } from "./find-app.js";
 import { buildHelper, type Helper, startHelper } from "./helper.js";
+import { ownSimulatorDevice } from "./ios/simulator-device.js";
 import { lockSimulator } from "./lock.js";
 import type { Owner } from "./owner.js";
 import { runOnce } from "./run-once.js";
 import { settledCapture } from "./settle.js";
-import * as simctl from "./simulator.js";
 import type { ToolProcess } from "./tool-process.js";
 
 /** The tool's own simulator, held by this process until released; builds happen under the same hold. */
@@ -24,7 +25,7 @@ export interface Simulator {
    * it exits or is stopped. simctl's first line names the app's process. `options` adds arguments and environment
    * variables for the app.
    */
-  launch(bundleId: string, onLine: (line: string) => void, options?: simctl.LaunchOptions): ToolProcess;
+  launch(bundleId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
   /** Quits the app; fails when it isn't running. */
   terminate(bundleId: string): Promise<void>;
   /** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */
@@ -37,31 +38,51 @@ export interface Simulator {
   release(): Promise<void>;
 }
 
+/** The owner's device, held by this process until released. */
+export interface HeldDevice extends Device {
+  /** Frees it for the next run. Runs once. */
+  release(): Promise<void>;
+}
+
+/** Claims the owner's device for this process, creating it the first time; fails while another run holds it. */
+export async function claimDevice(owner: Owner, signal?: AbortSignal): Promise<HeldDevice> {
+  const release = runOnce(await lockSimulator(owner.lockFile, owner.name));
+  const device = await ownSimulatorDevice(owner.simulatorName, owner.cacheDir, signal).catch(
+    async (error: unknown) => {
+      await release();
+      throw error;
+    },
+  );
+  return { ...device, release };
+}
+
+/** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */
+export async function writeSettledScreenshot(
+  device: Device,
+  file: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await writeFile(file, await settledCapture(() => device.captureScreen(signal), signal));
+}
+
 /** Claims the owner's simulator for this process, creating it the first time; fails while another run holds it. */
 export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise<Simulator> {
-  const { cacheDir, simulatorName } = owner;
-  const release = runOnce(await lockSimulator(owner.lockFile, owner.name));
-  const udid = await simctl.ownSimulator(simulatorName, signal).catch(async (error: unknown) => {
-    await release();
-    throw error;
-  });
+  const { cacheDir } = owner;
+  const device = await claimDevice(owner, signal);
   return {
-    udid,
+    udid: device.id,
     build: (app, signal) => build(app, owner, signal),
-    boot: (signal) => simctl.boot(udid, signal),
-    show: (signal) => simctl.show(udid, signal),
-    install: (app, signal) => simctl.install(udid, app, signal),
-    launch: (bundleId, onLine, options) => simctl.launchWithOutput(udid, bundleId, onLine, options),
-    terminate: (bundleId) => simctl.terminate(udid, bundleId),
-    async screenshot(file, signal) {
-      const capture = () => simctl.captureScreen(udid, cacheDir, signal);
-      await writeFile(file, await settledCapture(capture, signal));
-    },
+    boot: device.boot,
+    show: device.show,
+    install: device.install,
+    launch: device.launchWithOutput,
+    terminate: device.terminate,
+    screenshot: (file, signal) => writeSettledScreenshot(device, file, signal),
     async startHelper(bundleId, signal) {
       const testPlan = await buildHelper(cacheDir, signal);
-      return startHelper({ cacheDir, testPlan, udid, bundleId }, signal);
+      return startHelper({ cacheDir, testPlan, udid: device.id, bundleId }, signal);
     },
-    shutDown: () => simctl.shutdown(udid, simulatorName),
-    release,
+    shutDown: device.shutDown,
+    release: device.release,
   };
 }
