@@ -6,15 +6,9 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { SIMULATOR_DESTINATION } from "./build.js";
 import { helperEnvironment } from "./environment.js";
+import { compactScreen, helperElementSchema } from "./ios/xcuitest-elements.js";
 import { runTool } from "./run-tool.js";
-import {
-  centerOf,
-  compactScreen,
-  findElement,
-  helperElementSchema,
-  type Point,
-  type ScreenElement,
-} from "./screen.js";
+import { centerOf, findElement, type Point, type ScreenElement } from "./screen.js";
 import { KILL_NOW, supervised } from "./supervisor.js";
 
 // Next to dist/ and src/ alike, so it is found inside the installed package.
