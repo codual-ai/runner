@@ -84,6 +84,7 @@ export function builtApp(targets: z.infer<typeof settingsSchema>): BuiltApp {
     throw new Error(`${only.FULL_PRODUCT_NAME} has no bundle id.`);
   return {
     appPath: path.join(only.TARGET_BUILD_DIR, only.FULL_PRODUCT_NAME),
+    appId: only.PRODUCT_BUNDLE_IDENTIFIER,
     bundleId: only.PRODUCT_BUNDLE_IDENTIFIER,
   };
 }

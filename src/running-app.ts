@@ -1,6 +1,6 @@
 import type { BuiltApp } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
-import { claimDevice, writeSettledScreenshot } from "./open-simulator.js";
+import { claimDevice, writeSettledScreenshot } from "./open-device.js";
 import type { Owner } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
@@ -9,6 +9,9 @@ import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } f
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
 export interface RunningApp<App> extends Omit<Helper, "stop"> {
   app: App;
+  /** The app's id on the device, such as its bundle id. */
+  appId: string;
+  /** @deprecated Use `appId`. */
   bundleId: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
@@ -62,14 +65,15 @@ export async function openApp<App>(
     await device.boot(signal);
     await device.install(built, signal);
     const options = typeof launchOptions === "function" ? await launchOptions(signal) : launchOptions;
-    await device.launch(built.bundleId, options, signal);
+    await device.launch(built.appId, options, signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
-    driver = await prepared.start(device, built.bundleId, signal);
+    driver = await prepared.start(device, built.appId, signal);
     const started = withTapElement(driver);
     return {
       app,
-      bundleId: built.bundleId,
+      appId: built.appId,
+      bundleId: built.appId,
       launchScreenshot,
       screenshot: (file) => writeSettledScreenshot(device, file, signal),
       describeScreen: started.describeScreen,

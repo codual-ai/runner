@@ -9,32 +9,40 @@ import { type Helper, withTapElement } from "./screen-driver.js";
 import { settledCapture } from "./settle.js";
 import type { ToolProcess } from "./tool-process.js";
 
-/** The tool's own simulator, held by this process until released; builds happen under the same hold. */
-export interface Simulator<App> {
-  udid: string;
-  /** Builds the app for the simulator, into the runner's cache so the next build is incremental. */
+/** The tool's own device, held by this process until released; builds happen under the same hold. */
+export interface OpenedDevice<App> {
+  id: string;
+  /** Builds the app for the device, into the runner's cache so the next build is incremental. */
   build(app: App, signal?: AbortSignal): Promise<BuiltApp>;
   /** Boots it if needed and waits; fixes the status bar so screenshots only differ by screen. */
   boot(signal?: AbortSignal): Promise<void>;
-  /** Brings it up in the Simulator app, so a user can watch or try the app by hand. */
+  /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
-  install(app: BuiltApp, signal?: AbortSignal): Promise<void>;
+  install(app: Pick<BuiltApp, "appPath">, signal?: AbortSignal): Promise<void>;
   /**
    * Launches the app, quitting a copy already running, and passes on each line it prints to stdout or stderr until
-   * it exits or is stopped. simctl's first line names the app's process. `options` adds arguments and environment
-   * variables for the app.
+   * it exits or is stopped. On iOS, simctl's first line names the app's process. `options` adds arguments and
+   * environment variables for the app.
    */
-  launch(bundleId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
+  launch(appId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
   /** Quits the app; fails when it isn't running. */
-  terminate(bundleId: string): Promise<void>;
+  terminate(appId: string): Promise<void>;
   /** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */
   screenshot(file: string, signal?: AbortSignal): Promise<void>;
-  /** Builds the UI-test helper and starts it against the launched app, to read and drive its screen. */
-  startHelper(bundleId: string, signal?: AbortSignal): Promise<Helper>;
+  /** Builds the screen driver and starts it against the launched app, to read and drive its screen. */
+  startDriver(appId: string, signal?: AbortSignal): Promise<Helper>;
   /** Shuts it down if it is booted, keeping it for the next run. */
   shutDown(): Promise<void>;
   /** Frees it for the next run. Runs once. */
   release(): Promise<void>;
+}
+
+/** @deprecated Use `OpenedDevice`: `udid` is `id`, and `startHelper` is `startDriver`. */
+export interface Simulator<App> extends OpenedDevice<App> {
+  /** @deprecated Use `id`. */
+  udid: string;
+  /** @deprecated Use `startDriver`. */
+  startHelper(bundleId: string, signal?: AbortSignal): Promise<Helper>;
 }
 
 /** The owner's device, held by this process until released. */
@@ -66,14 +74,19 @@ export async function writeSettledScreenshot(
   await writeFile(file, await settledCapture(() => device.captureScreen(signal), signal));
 }
 
-/** Claims the owner's simulator for this process, creating it the first time; fails while another run holds it. */
-export async function openSimulator<App>(
+/** Claims the owner's device for this process, creating it the first time; fails while another run holds it. */
+export async function openDevice<App>(
   owner: Owner,
   platform: Platform<App>,
   signal?: AbortSignal,
 ): Promise<Simulator<App>> {
   const device = await claimDevice(owner, platform, signal);
+  const startDriver = async (appId: string, signal?: AbortSignal) => {
+    const driver = await platform.prepareDriver(owner, signal);
+    return withTapElement(await driver.start(device, appId, signal));
+  };
   return {
+    id: device.id,
     udid: device.id,
     build: platform.builder(owner).build,
     boot: device.boot,
@@ -82,10 +95,8 @@ export async function openSimulator<App>(
     launch: device.launchWithOutput,
     terminate: device.terminate,
     screenshot: (file, signal) => writeSettledScreenshot(device, file, signal),
-    async startHelper(bundleId, signal) {
-      const driver = await platform.prepareDriver(owner, signal);
-      return withTapElement(await driver.start(device, bundleId, signal));
-    },
+    startDriver,
+    startHelper: startDriver,
     shutDown: device.shutDown,
     release: device.release,
   };

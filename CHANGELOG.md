@@ -6,6 +6,18 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 
 ## Unreleased
 
+### Added
+
+- Names that fit any platform: `runner.openDevice()`, `runner.deviceName`, `runner.findApp(folder)`,
+  `device.id`, `device.startDriver(appId)`, and `appId` on the built and running app.
+- The `Device`, `ScreenDriver`, `PreparedDriver`, `AppBuilder`, `Platform`, `Owner` and `OpenedDevice` types.
+- `isPassword` on screen elements; password checks read it, and still accept the `secureTextField` role.
+
+### Deprecated
+
+- `runner.openSimulator()`, `runner.simulatorName`, `simulator.udid`, `simulator.startHelper()`, `bundleId`, the
+  free `findApp(folder)` and the `Simulator` type. They still work; use the new names above.
+
 ### Changed
 
 - Runner moved to its own repo, `codual-ai/runner`.

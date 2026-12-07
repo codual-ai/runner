@@ -82,6 +82,7 @@ describe("builtApp", () => {
   it("takes the app the scheme builds, not its frameworks", () => {
     expect(builtApp([settings("Kit.framework", "framework"), settings("Habits.app", "app")])).toEqual({
       appPath: path.join("/products", "Habits.app"),
+      appId: "ai.habits",
       bundleId: "ai.habits",
     });
   });

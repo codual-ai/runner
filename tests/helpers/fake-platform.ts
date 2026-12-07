@@ -12,7 +12,7 @@ export type FakeSteps = Partial<
   Record<"build" | "prepareDriver" | "install" | "shutDown" | "stop", () => Promise<void>>
 >;
 
-const BUILT: BuiltApp = { appPath: "/products/Habits.app", bundleId: "ai.habits" };
+const BUILT: BuiltApp = { appPath: "/products/Habits.app", appId: "ai.habits", bundleId: "ai.habits" };
 
 /** A platform held in memory: it builds, launches and drives nothing, and records each call in order. */
 export function fakePlatform(steps: FakeSteps = {}) {
