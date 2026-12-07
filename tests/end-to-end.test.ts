@@ -4,7 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "../src/build.js";
 import { findApp } from "../src/find-app.js";
-import { buildHelper } from "../src/helper.js";
+import { buildHelper } from "../src/ios/xcuitest-driver.js";
 import { createRunner } from "../src/runner.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 

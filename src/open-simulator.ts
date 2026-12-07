@@ -2,11 +2,12 @@ import { writeFile } from "node:fs/promises";
 import { type BuiltApp, build } from "./build.js";
 import type { Device, LaunchOptions } from "./device.js";
 import type { IosApp } from "./find-app.js";
-import { buildHelper, type Helper, startHelper } from "./helper.js";
 import { ownSimulatorDevice } from "./ios/simulator-device.js";
+import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { lockSimulator } from "./lock.js";
 import type { Owner } from "./owner.js";
 import { runOnce } from "./run-once.js";
+import { type Helper, withTapElement } from "./screen-driver.js";
 import { settledCapture } from "./settle.js";
 import type { ToolProcess } from "./tool-process.js";
 
@@ -79,8 +80,8 @@ export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise
     terminate: device.terminate,
     screenshot: (file, signal) => writeSettledScreenshot(device, file, signal),
     async startHelper(bundleId, signal) {
-      const testPlan = await buildHelper(cacheDir, signal);
-      return startHelper({ cacheDir, testPlan, udid: device.id, bundleId }, signal);
+      const driver = await prepareXcuitestDriver(cacheDir, signal);
+      return withTapElement(await driver.start(device, bundleId, signal));
     },
     shutDown: device.shutDown,
     release: device.release,

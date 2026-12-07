@@ -1,7 +1,6 @@
 export type { BuiltApp } from "./build.js";
 export type { LaunchOptions } from "./device.js";
 export { findApp, type IosApp } from "./find-app.js";
-export type { Helper } from "./helper.js";
 export type { Simulator } from "./open-simulator.js";
 export { adviseOnXcode } from "./run-tool.js";
 export { createRunner, type Runner, type RunnerOptions } from "./runner.js";
@@ -15,6 +14,7 @@ export {
   type Point,
   type ScreenElement,
 } from "./screen.js";
+export type { Helper } from "./screen-driver.js";
 export {
   checkTyping,
   hasPasswordField,

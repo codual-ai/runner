@@ -4,15 +4,15 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { SIMULATOR_DESTINATION } from "./build.js";
-import { helperEnvironment } from "./environment.js";
-import { compactScreen, helperElementSchema } from "./ios/xcuitest-elements.js";
-import { runTool } from "./run-tool.js";
-import { centerOf, findElement, type Point, type ScreenElement } from "./screen.js";
-import { KILL_NOW, supervised } from "./supervisor.js";
+import { SIMULATOR_DESTINATION } from "../build.js";
+import { helperEnvironment } from "../environment.js";
+import { runTool } from "../run-tool.js";
+import type { PreparedDriver, ScreenDriver } from "../screen-driver.js";
+import { KILL_NOW, supervised } from "../supervisor.js";
+import { compactScreen, helperElementSchema } from "./xcuitest-elements.js";
 
 // Next to dist/ and src/ alike, so it is found inside the installed package.
-const HELPER_SOURCE = fileURLToPath(new URL("../helper", import.meta.url));
+const HELPER_SOURCE = fileURLToPath(new URL("../../helper", import.meta.url));
 const PROJECT_NAME = "CodualRunnerHelper.xcodeproj";
 const buildFolder = (cacheDir: string) => path.join(cacheDir, "helper");
 const productsFolder = (cacheDir: string) => path.join(buildFolder(cacheDir), "Build", "Products");
@@ -37,20 +37,13 @@ type Request =
   | { command: "type"; text: string }
   | { command: "stop" };
 
-/** Reads and drives the app on screen through a UI-test runner kept open between requests; one per simulator lock. */
-export interface Helper {
-  /** The accessibility tree of what is on screen. */
-  describeScreen(): Promise<ScreenElement[]>;
-  /** Taps a point on screen, in points from the top left. */
-  tap(x: number, y: number): Promise<void>;
-  /** Taps the one element whose accessibility id or label is `target`. */
-  tapElement(target: string): Promise<void>;
-  /** Presses at `from` and drags to `to`, in points from the top left. */
-  swipe(from: Point, to: Point): Promise<void>;
-  /** Types into the focused field; fails when nothing has keyboard focus. */
-  typeText(text: string): Promise<void>;
-  /** Ends the runner. */
-  stop(): Promise<void>;
+/** Builds the UI-test runner into `cacheDir`, ready to start against each launched app on a simulator. */
+export async function prepareXcuitestDriver(cacheDir: string, signal?: AbortSignal): Promise<PreparedDriver> {
+  const testPlan = await buildHelper(cacheDir, signal);
+  return {
+    start: (device, appId, signal) =>
+      startHelper({ cacheDir, testPlan, udid: device.id, bundleId: appId }, signal),
+  };
 }
 
 /** Builds the UI-test runner into `cacheDir` and returns its test plan file. */
@@ -98,7 +91,7 @@ export interface HelperOptions {
  * Starts the runner against `bundleId`; it answers one request at a time through files in its own folder. An abort
  * stops the request that is waiting; `stop` still ends the runner.
  */
-export async function startHelper(options: HelperOptions, signal?: AbortSignal): Promise<Helper> {
+export async function startHelper(options: HelperOptions, signal?: AbortSignal): Promise<ScreenDriver> {
   await mkdir(options.cacheDir, { recursive: true });
   const folder = await mkdtemp(path.join(options.cacheDir, "helper-session-"));
   const runner = await spawnRunner(folder, options);
@@ -108,15 +101,10 @@ export async function startHelper(options: HelperOptions, signal?: AbortSignal):
     if (screen === undefined) throw new Error("The UI-test helper sent no screen.");
     return compactScreen(screen);
   };
-  const tap = async (x: number, y: number) => {
-    await channel.send({ command: "tap", x, y });
-  };
   return {
     describeScreen,
-    tap,
-    async tapElement(target) {
-      const { x, y } = centerOf(findElement(await describeScreen(), target));
-      await tap(x, y);
+    async tap(x, y) {
+      await channel.send({ command: "tap", x, y });
     },
     async swipe(from, to) {
       await channel.send({ command: "swipe", x: from.x, y: from.y, toX: to.x, toY: to.y });
