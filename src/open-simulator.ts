@@ -1,8 +1,9 @@
 import { writeFile } from "node:fs/promises";
-import { type BuiltApp, build } from "./build.js";
+import type { BuiltApp } from "./app-builder.js";
 import type { Device, LaunchOptions } from "./device.js";
-import type { IosApp } from "./find-app.js";
+import type { IosApp } from "./ios/find-app.js";
 import { ownSimulatorDevice } from "./ios/simulator-device.js";
+import { xcodeBuilder } from "./ios/xcode-builder.js";
 import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { lockSimulator } from "./lock.js";
 import type { Owner } from "./owner.js";
@@ -72,7 +73,7 @@ export async function openSimulator(owner: Owner, signal?: AbortSignal): Promise
   const device = await claimDevice(owner, signal);
   return {
     udid: device.id,
-    build: (app, signal) => build(app, owner, signal),
+    build: xcodeBuilder(owner).build,
     boot: device.boot,
     show: device.show,
     install: device.install,

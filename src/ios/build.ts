@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
-import { environmentWithout } from "./environment.js";
+import type { BuiltApp } from "../app-builder.js";
+import { environmentWithout } from "../environment.js";
+import type { Owner } from "../owner.js";
+import { runTool } from "../run-tool.js";
 import type { IosApp } from "./find-app.js";
-import type { Owner } from "./owner.js";
-import { runTool } from "./run-tool.js";
 
 export const SIMULATOR_DESTINATION = "generic/platform=iOS Simulator";
 
@@ -22,11 +23,6 @@ const settingsSchema = z.array(
     }),
   }),
 );
-
-export interface BuiltApp {
-  appPath: string;
-  bundleId: string;
-}
 
 /**
  * Builds the app for the simulator into its own folder in the owner's cache, kept so the next build is incremental.

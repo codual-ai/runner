@@ -1,7 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { BuiltApp } from "../build.js";
+import type { BuiltApp } from "../app-builder.js";
 import type { LaunchOptions } from "../device.js";
 import { runTool } from "../run-tool.js";
 import { startTool, type ToolProcess } from "../tool-process.js";
