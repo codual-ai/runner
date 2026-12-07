@@ -1,16 +1,14 @@
 import type { BuiltApp } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
-import type { IosApp } from "./ios/find-app.js";
-import { xcodeBuilder } from "./ios/xcode-builder.js";
-import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { claimDevice, writeSettledScreenshot } from "./open-simulator.js";
 import type { Owner } from "./owner.js";
+import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
 import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } from "./screen-driver.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
-export interface RunningApp extends Omit<Helper, "stop"> {
-  app: IosApp;
+export interface RunningApp<App> extends Omit<Helper, "stop"> {
+  app: App;
   bundleId: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
@@ -31,15 +29,16 @@ export interface OpenOptions {
 }
 
 /** Builds the app in `folder`, then installs and launches it on the owner's simulator, holding it for this run. */
-export async function openApp(
+export async function openApp<App>(
   owner: Owner,
+  platform: Platform<App>,
   folder: string,
   { signal, launch: launchOptions }: OpenOptions = {},
-): Promise<RunningApp> {
+): Promise<RunningApp<App>> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing.
-  const builder = xcodeBuilder(owner);
+  const builder = platform.builder(owner);
   const app = await builder.find(folder, signal);
-  const device = await claimDevice(owner, signal);
+  const device = await claimDevice(owner, platform, signal);
   const shutDownAndRelease = async () => {
     try {
       await device.shutDown();
@@ -58,7 +57,7 @@ export async function openApp(
   try {
     const [built, prepared] = await bothBuilt(
       builder.build(app, signal),
-      prepareXcuitestDriver(owner.cacheDir, signal),
+      platform.prepareDriver(owner, signal),
     );
     await device.boot(signal);
     await device.install(built, signal);

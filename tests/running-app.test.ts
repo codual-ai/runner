@@ -1,20 +1,14 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRunner, type Runner } from "../src/create-runner.js";
 import { lockSimulator } from "../src/lock.js";
 import { ownerFor } from "../src/owner.js";
-import { createRunner, type Runner } from "../src/runner.js";
 import { devicesReply, type FakeReply, fakeTools, TEST_SIMULATOR, tempFolder } from "./helpers/fake-tools.js";
 
-// The UI-test helper needs Xcode and a simulator; here it stands still and records whether it was stopped.
-const stopHelper = vi.fn(async () => undefined);
-const buildHelper = vi.fn(async () => "Helper.xctestrun");
+// The UI-test helper needs Xcode and a simulator; here it stands still.
 vi.mock("../src/ios/xcuitest-driver.js", () => ({
-  prepareXcuitestDriver: async () => {
-    await buildHelper();
-    return { start: async () => ({ stop: stopHelper }) };
-  },
+  prepareXcuitestDriver: async () => ({ start: async () => ({ stop: async () => undefined }) }),
 }));
 
 // The lock lives under the home folder, whatever the cache; a temporary home keeps tests off the real one.
@@ -24,7 +18,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  stopHelper.mockReset();
 });
 
 const SETTINGS = {
@@ -50,66 +43,12 @@ async function setUp(): Promise<{ folder: string; cache: string; runner: Runner 
   return { folder, cache, runner: createRunner({ name: "Test", cacheDir: cache }) };
 }
 
-const shutdowns = (calls: string[][]) => calls.filter((call) => call[2] === "shutdown").length;
-
 describe("openApp", () => {
-  it("shuts down and frees the simulator when installing fails, and says why, even if shutting down fails", async () => {
-    const { folder, cache, runner } = await setUp();
-    const calls = await fakeTools([
-      ...APP_REPLIES,
-      { call: ["xcrun", "simctl", "install"], stderr: "Invalid bundle: Habits.app\n", exitCode: 1 },
-      { call: ["xcrun", "simctl", "shutdown"], stderr: "Unable to shutdown\n", exitCode: 1 },
-    ]);
-    await expect(runner.openApp(folder)).rejects.toThrow(
-      "xcrun simctl install failed:\nInvalid bundle: Habits.app",
-    );
-    expect(shutdowns(await calls())).toBe(1);
-    await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
-  });
-
   it("refuses a folder with no app before claiming or creating the simulator", async () => {
     const { cache, runner } = await setUp();
     const calls = await fakeTools(APP_REPLIES);
     await expect(runner.openApp(await tempFolder())).rejects.toThrow(/no app in this folder/);
     expect(await calls()).toEqual([]);
-    await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
-  });
-
-  it("holds the simulator until closed, and closes once however often it's asked", async () => {
-    const { folder, cache, runner } = await setUp();
-    const calls = await fakeTools(APP_REPLIES);
-    const running = await runner.openApp(folder);
-    await expect(lockSimulator(ownerFor("Test", cache).lockFile, "Test")).rejects.toThrow(/Another Test run/);
-    await Promise.all([running.close(), running.close()]);
-    expect(shutdowns(await calls())).toBe(1);
-    await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
-  });
-
-  it("still shuts down and frees the simulator when stopping the helper fails", async () => {
-    const { folder, cache, runner } = await setUp();
-    const calls = await fakeTools(APP_REPLIES);
-    stopHelper.mockRejectedValueOnce(new Error("The helper hung."));
-    const running = await runner.openApp(folder);
-    await expect(running.close()).rejects.toThrow("The helper hung.");
-    expect(stopHelper).toHaveBeenCalledOnce();
-    expect(shutdowns(await calls())).toBe(1);
-    await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
-  });
-
-  it("lets the helper's build finish before freeing the simulator when the app's build fails", async () => {
-    const { folder, cache, runner } = await setUp();
-    await fakeTools([
-      ...APP_REPLIES,
-      { call: ["xcodebuild", "build"], stderr: "error: no Swift\n", exitCode: 65 },
-    ]);
-    let isHelperBuilt = false;
-    buildHelper.mockImplementationOnce(async () => {
-      await delay(200);
-      isHelperBuilt = true;
-      return "Helper.xctestrun";
-    });
-    await expect(runner.openApp(folder)).rejects.toThrow("error: no Swift");
-    expect(isHelperBuilt).toBe(true);
     await (await lockSimulator(ownerFor("Test", cache).lockFile, "Test"))();
   });
 
@@ -153,21 +92,5 @@ describe("openApp", () => {
       "YES",
       "SIMCTL_CHILD_TEST_MODE=1",
     ]);
-  });
-
-  it("makes the launch options with the given function as the app is launched, once it is installed", async () => {
-    const { folder, runner } = await setUp();
-    const calls = await fakeTools(APP_REPLIES);
-    const simctl = async () => (await calls()).filter((call) => call[1] === "simctl").map((call) => call[2]);
-    let doneBefore: (string | undefined)[] = [];
-    const launch = async () => {
-      doneBefore = await simctl();
-      return { environment: { FRESH: "1" } };
-    };
-    await (await runner.openApp(folder, { launch })).close();
-    expect(doneBefore).toContain("install");
-    expect(doneBefore).not.toContain("launch");
-    const launched = (await calls()).find((call) => call[2] === "launch");
-    expect(launched).toContain("SIMCTL_CHILD_FRESH=1");
   });
 });

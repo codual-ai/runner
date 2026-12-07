@@ -2,10 +2,10 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRunner } from "../src/create-runner.js";
 import { build } from "../src/ios/build.js";
 import { findApp } from "../src/ios/find-app.js";
 import { buildHelper } from "../src/ios/xcuitest-driver.js";
-import { createRunner } from "../src/runner.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 // Builds and opens a real iOS app, so it only runs when asked: CODUAL_RUNNER_E2E_APP=/path/to/app pnpm test
