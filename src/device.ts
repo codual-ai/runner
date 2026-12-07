@@ -1,0 +1,29 @@
+import type { BuiltApp } from "./build.js";
+import type { ToolProcess } from "./tool-process.js";
+
+/** What the app is launched with: arguments after its bundle id, and variables added to its environment. */
+export interface LaunchOptions {
+  arguments?: readonly string[];
+  environment?: Readonly<Record<string, string>>;
+}
+
+/** The tool's own device, which runs the user's app; the runner changes no other. */
+export interface Device {
+  readonly id: string;
+  /** Boots it if needed and waits; fixes the status bar so screenshots only differ by screen. */
+  boot(signal?: AbortSignal): Promise<void>;
+  /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
+  show(signal?: AbortSignal): Promise<void>;
+  /** Installs over the copy already there, so what the app stored is kept. */
+  install(app: BuiltApp, signal?: AbortSignal): Promise<void>;
+  /** Launches the app, quitting a copy already running, and returns once it has started. */
+  launch(appId: string, options?: LaunchOptions, signal?: AbortSignal): Promise<void>;
+  /** Launches like `launch`, then passes on each line the app prints until it exits or is stopped. */
+  launchWithOutput(appId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
+  /** Quits the app; fails when it isn't running. */
+  terminate(appId: string): Promise<void>;
+  /** One PNG of the screen as it is now, not waiting for it to settle. */
+  captureScreen(signal?: AbortSignal): Promise<Uint8Array>;
+  /** Shuts it down if it is up, keeping it for the next run. */
+  shutDown(): Promise<void>;
+}

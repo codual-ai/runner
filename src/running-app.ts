@@ -1,10 +1,10 @@
 import { type BuiltApp, build } from "./build.js";
+import type { LaunchOptions } from "./device.js";
 import { findApp, type IosApp } from "./find-app.js";
 import { buildHelper, type Helper, startHelper } from "./helper.js";
-import { openSimulator } from "./open-simulator.js";
+import { claimDevice, writeSettledScreenshot } from "./open-simulator.js";
 import type { Owner } from "./owner.js";
 import { runOnce } from "./run-once.js";
-import { captureScreen, type LaunchOptions, launch } from "./simulator.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
 export interface RunningApp extends Omit<Helper, "stop"> {
@@ -36,12 +36,12 @@ export async function openApp(
 ): Promise<RunningApp> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing.
   const app = await findApp(folder, signal);
-  const simulator = await openSimulator(owner, signal);
+  const device = await claimDevice(owner, signal);
   const shutDownAndRelease = async () => {
     try {
-      await simulator.shutDown();
+      await device.shutDown();
     } finally {
-      await simulator.release();
+      await device.release();
     }
   };
   let helper: Helper | undefined;
@@ -54,18 +54,16 @@ export async function openApp(
   });
   try {
     const [built, testPlan] = await bothBuilt(build(app, owner, signal), buildHelper(owner.cacheDir, signal));
-    await simulator.boot(signal);
-    await simulator.install(built, signal);
+    await device.boot(signal);
+    await device.install(built, signal);
     const options = typeof launchOptions === "function" ? await launchOptions(signal) : launchOptions;
-    await launch(simulator.udid, built.bundleId, signal, options);
+    await device.launch(built.bundleId, options, signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
-    const launchScreenshot = await captureScreen(simulator.udid, owner.cacheDir, signal).catch(
-      () => undefined,
-    );
+    const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
     const helperOptions = {
       cacheDir: owner.cacheDir,
       testPlan,
-      udid: simulator.udid,
+      udid: device.id,
       bundleId: built.bundleId,
     };
     const started = await startHelper(helperOptions, signal);
@@ -74,7 +72,7 @@ export async function openApp(
       app,
       bundleId: built.bundleId,
       launchScreenshot,
-      screenshot: (file) => simulator.screenshot(file, signal),
+      screenshot: (file) => writeSettledScreenshot(device, file, signal),
       describeScreen: started.describeScreen,
       tap: started.tap,
       tapElement: started.tapElement,

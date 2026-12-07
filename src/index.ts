@@ -1,4 +1,5 @@
 export type { BuiltApp } from "./build.js";
+export type { LaunchOptions } from "./device.js";
 export { findApp, type IosApp } from "./find-app.js";
 export type { Helper } from "./helper.js";
 export type { Simulator } from "./open-simulator.js";
@@ -21,5 +22,4 @@ export {
   type TypingOptions,
   type TypingRefusal,
 } from "./sign-in.js";
-export type { LaunchOptions } from "./simulator.js";
 export { startTool, type ToolExit, type ToolProcess } from "./tool-process.js";

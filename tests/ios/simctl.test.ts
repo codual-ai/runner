@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { launch, ownSimulator, pickRuntime, type Runtime, shutdown } from "../src/simulator.js";
-import { devicesReply, fakeTools, TEST_SIMULATOR } from "./helpers/fake-tools.js";
+import { launch, ownSimulator, pickRuntime, type Runtime, shutdown } from "../../src/ios/simctl.js";
+import { devicesReply, fakeTools, TEST_SIMULATOR } from "../helpers/fake-tools.js";
 
 const runtime = (version: string, isAvailable = true): Runtime => ({
   identifier: `SimRuntime.iOS-${version}`,

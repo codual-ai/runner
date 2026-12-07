@@ -1,9 +1,10 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { BuiltApp } from "./build.js";
-import { runTool } from "./run-tool.js";
-import { startTool, type ToolProcess } from "./tool-process.js";
+import type { BuiltApp } from "../build.js";
+import type { LaunchOptions } from "../device.js";
+import { runTool } from "../run-tool.js";
+import { startTool, type ToolProcess } from "../tool-process.js";
 
 const DEVICE_TYPE = "iPhone 16";
 
@@ -88,12 +89,6 @@ export async function show(udid: string, signal?: AbortSignal): Promise<void> {
 /** Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. */
 export async function install(udid: string, app: BuiltApp, signal?: AbortSignal): Promise<void> {
   await simctl(["install", udid, app.appPath], signal);
-}
-
-/** What the app is launched with: arguments after its bundle id, and variables added to its environment. */
-export interface LaunchOptions {
-  arguments?: readonly string[];
-  environment?: Readonly<Record<string, string>>;
 }
 
 // simctl passes a variable named SIMCTL_CHILD_<NAME> on to the app as <NAME>.
