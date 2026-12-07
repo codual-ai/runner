@@ -9,14 +9,21 @@ const element = (role: string, label: string, children: ScreenElement[] = []): S
   children,
 });
 const email = element("textField", "Email");
-const password = element("secureTextField", "Code");
+const password: ScreenElement = { ...element("secureTextField", "Code"), isPassword: true };
 const signIn = [element("other", "", [email, password])];
 const search = [element("other", "", [element("searchField", "Search")])];
 
 describe("password fields", () => {
-  it("are known by their element type, whatever their label says", () => {
+  it("are known by their flag or legacy role, whatever their label says", () => {
     expect(isPasswordField(password)).toBe(true);
     expect(isPasswordField(element("textField", "Password"))).toBe(false);
+    expect(isPasswordField({ ...element("editText", "PIN"), isPassword: true })).toBe(true);
+    expect(isPasswordField(element("secureTextField", "Code"))).toBe(true);
+  });
+
+  it("still refuse typing into a saved field that has only the legacy role", () => {
+    const saved = element("secureTextField", "Code");
+    expect(checkTyping("hunter2", [element("other", "", [email, saved])])).toBe("password-field");
   });
 
   it("are found anywhere on the screen", () => {

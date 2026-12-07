@@ -1,10 +1,7 @@
-import { readdir } from "node:fs/promises";
-import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildHelper, startHelper } from "../src/helper.js";
 import { lockSimulator } from "../src/lock.js";
 import { openSimulator } from "../src/open-simulator.js";
-import { devicesReply, fakeTools, TEST_SIMULATOR, tempFolder, testOwner } from "./helpers/fake-tools.js";
+import { devicesReply, fakeTools, TEST_SIMULATOR, testOwner } from "./helpers/fake-tools.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -102,36 +99,5 @@ describe("the runner's simulator", () => {
       .filter(([name]) => name.startsWith("SIMCTL_CHILD_"))
       .map(([name, value]) => `${name}=${value}`);
     expect(launched?.filter((part) => part.startsWith("SIMCTL_CHILD_"))).toEqual(inherited);
-  });
-});
-
-describe("the UI-test helper", () => {
-  it("builds a copy of the project shipped with the package, in the runner's cache", async () => {
-    const cacheDir = await tempFolder();
-    const calls = await fakeTools([]);
-    await expect(buildHelper(cacheDir)).rejects.toThrow(); // The fake xcodebuild builds nothing.
-    const project = path.join(cacheDir, "helper-project", "CodualRunnerHelper.xcodeproj");
-    expect((await calls())[0]).toContain(project);
-    expect(await readdir(project)).toContain("project.pbxproj");
-  });
-
-  it("is built and run with the few variables it needs and its own settings", async () => {
-    vi.stubEnv("DUMMY_SECRET", "secret-value");
-    vi.stubEnv("TEST_RUNNER_DUMMY", "secret-value");
-    const cacheDir = await tempFolder();
-    const calls = await fakeTools([]);
-    await expect(buildHelper(cacheDir)).rejects.toThrow();
-    const helper = await startHelper({ cacheDir, testPlan: "plan", udid: "MINE", bundleId: "ai.habits" });
-    await expect(helper.describeScreen()).rejects.toThrow("The UI-test helper stopped");
-    await helper.stop();
-    const variables = (await calls()).map((call) => call.filter((part) => /^[A-Z_]+=/.test(part)));
-    expect(variables).toEqual([
-      [],
-      [
-        expect.stringContaining(`TEST_RUNNER_CODUAL_RUNNER_HELPER_DIR=${cacheDir}`),
-        "TEST_RUNNER_CODUAL_RUNNER_BUNDLE_ID=ai.habits",
-        `TEST_RUNNER_CODUAL_RUNNER_PARENT_PID=${process.pid}`,
-      ],
-    ]);
   });
 });

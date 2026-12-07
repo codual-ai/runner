@@ -1,10 +1,11 @@
 import { type BuiltApp, build } from "./build.js";
 import type { LaunchOptions } from "./device.js";
 import { findApp, type IosApp } from "./find-app.js";
-import { buildHelper, type Helper, startHelper } from "./helper.js";
+import { prepareXcuitestDriver } from "./ios/xcuitest-driver.js";
 import { claimDevice, writeSettledScreenshot } from "./open-simulator.js";
 import type { Owner } from "./owner.js";
 import { runOnce } from "./run-once.js";
+import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } from "./screen-driver.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
 export interface RunningApp extends Omit<Helper, "stop"> {
@@ -44,30 +45,27 @@ export async function openApp(
       await device.release();
     }
   };
-  let helper: Helper | undefined;
+  let driver: ScreenDriver | undefined;
   const close = runOnce(async () => {
     try {
-      await helper?.stop();
+      await driver?.stop();
     } finally {
       await shutDownAndRelease();
     }
   });
   try {
-    const [built, testPlan] = await bothBuilt(build(app, owner, signal), buildHelper(owner.cacheDir, signal));
+    const [built, prepared] = await bothBuilt(
+      build(app, owner, signal),
+      prepareXcuitestDriver(owner.cacheDir, signal),
+    );
     await device.boot(signal);
     await device.install(built, signal);
     const options = typeof launchOptions === "function" ? await launchOptions(signal) : launchOptions;
     await device.launch(built.bundleId, options, signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
-    const helperOptions = {
-      cacheDir: owner.cacheDir,
-      testPlan,
-      udid: device.id,
-      bundleId: built.bundleId,
-    };
-    const started = await startHelper(helperOptions, signal);
-    helper = started;
+    driver = await prepared.start(device, built.bundleId, signal);
+    const started = withTapElement(driver);
     return {
       app,
       bundleId: built.bundleId,
@@ -90,10 +88,10 @@ export async function openApp(
 /** Both builds, settled before either failure is thrown, so no build is still writing once the lock is let go. */
 async function bothBuilt(
   app: Promise<BuiltApp>,
-  helperTestPlan: Promise<string>,
-): Promise<[BuiltApp, string]> {
-  const [appResult, helperResult] = await Promise.allSettled([app, helperTestPlan]);
+  driver: Promise<PreparedDriver>,
+): Promise<[BuiltApp, PreparedDriver]> {
+  const [appResult, driverResult] = await Promise.allSettled([app, driver]);
   if (appResult.status === "rejected") throw appResult.reason;
-  if (helperResult.status === "rejected") throw helperResult.reason;
-  return [appResult.value, helperResult.value];
+  if (driverResult.status === "rejected") throw driverResult.reason;
+  return [appResult.value, driverResult.value];
 }

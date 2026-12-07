@@ -24,6 +24,7 @@ const ROLES: Readonly<Record<number, string>> = {
 };
 const WRAPPERS: ReadonlySet<string> = new Set(["other", "group", "window", "application"]);
 const HIDDEN: ReadonlySet<string> = new Set(["scrollBar"]);
+const PASSWORD_ROLE = "secureTextField";
 
 /** The screen without unnamed wrappers, scroll bars and zero-size elements, so it reads short. */
 export function compactScreen(root: HelperElement): ScreenElement[] {
@@ -39,6 +40,7 @@ export function compactScreen(root: HelperElement): ScreenElement[] {
       ...(root.label === "" ? {} : { label: root.label }),
       ...(root.identifier === "" ? {} : { id: root.identifier }),
       ...(value === "" ? {} : { value }),
+      ...(role === PASSWORD_ROLE ? { isPassword: true } : {}),
       frame: [Math.round(x), Math.round(y), Math.round(width), Math.round(height)],
       children,
     },

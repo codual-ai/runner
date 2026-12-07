@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compactScreen } from "../../src/ios/xcuitest-elements.js";
 import { centerOf, findElement, formatScreen } from "../../src/screen.js";
+import { expectPasswordFieldsFlagged } from "../helpers/screen-contract.js";
 
 type Node = Parameters<typeof compactScreen>[0];
 const node = (type: number, label: string, frame: Node["frame"], children: Node[] = []): Node => ({
@@ -43,5 +44,15 @@ describe("the screen", () => {
     const twice = node(2, "", [0, 0, 393, 852], [SKIP, SKIP]);
     expect(() => findElement(compactScreen(SCREEN), "Done")).toThrow(/Nothing on screen/);
     expect(() => findElement(compactScreen(twice), "Skip")).toThrow(/2 elements/);
+  });
+
+  it("flags secure text fields as password fields", () => {
+    const form = node(
+      1,
+      "",
+      [0, 0, 393, 852],
+      [node(49, "Email", [0, 0, 100, 40]), node(50, "Code", [0, 50, 100, 40])],
+    );
+    expectPasswordFieldsFlagged(compactScreen(form), ["Code"]);
   });
 });

@@ -11,14 +11,17 @@ export interface TypingOptions {
   into?: ScreenElement;
 }
 
-const PASSWORD_ROLE = "secureTextField";
 const PLAIN_FIELD_ROLES: ReadonlySet<string> = new Set(["textField", "textView", "searchField"]);
 /** Return or tab moves focus to the next field, which may be a password field. */
 const FIELD_HOP = /[\n\r\t]/;
 const TEXT_AFTER_FIELD_HOP = /[\n\r\t][\s\S]/;
 
-/** A secure text field, known by its element type alone, whatever its label says. */
-export const isPasswordField = (element: Pick<ScreenElement, "role">) => element.role === PASSWORD_ROLE;
+// The role still counts for elements saved before the flag existed.
+const LEGACY_PASSWORD_ROLE = "secureTextField";
+
+/** A field whose text is hidden, known by the screen reader's flag (or legacy role), whatever its label says. */
+export const isPasswordField = (element: Pick<ScreenElement, "isPassword" | "role">) =>
+  element.isPassword === true || element.role === LEGACY_PASSWORD_ROLE;
 
 /** Whether the screen has a password field anywhere, so it asks to sign in. */
 export const hasPasswordField = (screen: readonly ScreenElement[]) =>

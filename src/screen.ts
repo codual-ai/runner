@@ -4,6 +4,8 @@ export interface ScreenElement {
   label?: string;
   id?: string;
   value?: string;
+  /** A field whose text is hidden, such as a password; every platform's reader sets it. */
+  isPassword?: true;
   frame: readonly [number, number, number, number];
   children: readonly ScreenElement[];
 }

@@ -10,9 +10,11 @@ import { devicesReply, type FakeReply, fakeTools, TEST_SIMULATOR, tempFolder } f
 // The UI-test helper needs Xcode and a simulator; here it stands still and records whether it was stopped.
 const stopHelper = vi.fn(async () => undefined);
 const buildHelper = vi.fn(async () => "Helper.xctestrun");
-vi.mock("../src/helper.js", () => ({
-  buildHelper: () => buildHelper(),
-  startHelper: async () => ({ stop: stopHelper }),
+vi.mock("../src/ios/xcuitest-driver.js", () => ({
+  prepareXcuitestDriver: async () => {
+    await buildHelper();
+    return { start: async () => ({ stop: stopHelper }) };
+  },
 }));
 
 // The lock lives under the home folder, whatever the cache; a temporary home keeps tests off the real one.
