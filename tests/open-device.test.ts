@@ -102,3 +102,27 @@ describe("the runner's simulator", () => {
     expect(launched?.filter((part) => part.startsWith("SIMCTL_CHILD_"))).toEqual(inherited);
   });
 });
+
+describe("sending the app to the background", () => {
+  it("opens Settings over it on the runner's own simulator", async () => {
+    const owner = await testOwner();
+    const calls = await fakeTools([DEVICES]);
+    const simulator = await openDevice(owner, iosPlatform);
+    await simulator.sendToBackground();
+    await simulator.release();
+    expect(await calls()).toContainEqual(["xcrun", "simctl", "launch", "MINE", "com.apple.Preferences"]);
+  });
+
+  it("says so in plain words when it can't", async () => {
+    const owner = await testOwner();
+    await fakeTools([
+      DEVICES,
+      { call: ["xcrun", "simctl", "launch"], stderr: "Unable to launch\n", exitCode: 4 },
+    ]);
+    const simulator = await openDevice(owner, iosPlatform);
+    await expect(simulator.sendToBackground()).rejects.toThrow(
+      /^Couldn't send the app to the background\. .*Unable to launch/s,
+    );
+    await simulator.release();
+  });
+});

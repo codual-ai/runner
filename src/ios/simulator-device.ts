@@ -15,6 +15,7 @@ export async function ownSimulatorDevice(
     install: (app, signal) => simctl.install(udid, app, signal),
     launch: (appId, options, signal) => simctl.launch(udid, appId, signal, options),
     launchWithOutput: (appId, onLine, options) => simctl.launchWithOutput(udid, appId, onLine, options),
+    sendToBackground: (signal) => simctl.sendToBackground(udid, signal),
     terminate: (appId) => simctl.terminate(udid, appId),
     captureScreen: (signal) => simctl.captureScreen(udid, cacheDir, signal),
     shutDown: () => simctl.shutdown(udid, name),

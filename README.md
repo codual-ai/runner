@@ -52,6 +52,10 @@ install over the app already there, so what it stored, such as a signed-in sessi
 `device.launch(appId, onLine, { arguments, environment })` takes the same options; the variables are set for
 the app only.
 
+`device.sendToBackground()` sends the app on screen to the background, as leaving it does; it keeps running, so
+work it does on the way out, such as sending queued requests, can finish before you `terminate` it. On the iOS
+Simulator it opens Settings over the app.
+
 Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless you pass `cacheDir`; the lock
 always lives in `~/Library/Caches/codual-runner/locks`, so it holds whatever the cache. Every tool the runner
 starts stops with your process, even when it is killed; it needs Node.js to supervise them.

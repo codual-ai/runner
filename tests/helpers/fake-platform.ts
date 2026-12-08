@@ -41,6 +41,7 @@ export function fakePlatform(steps: FakeSteps = {}) {
     launchWithOutput: () => {
       throw new Error("The fake device doesn't launch with output.");
     },
+    sendToBackground: () => step("sendToBackground"),
     terminate: () => step("terminate"),
     captureScreen: async () => new Uint8Array(),
     shutDown: () => step("shutDown"),
