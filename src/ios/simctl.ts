@@ -145,8 +145,8 @@ export function launchWithOutput(
   return startTool("xcrun", args, onLine, launchEnvironment(environment));
 }
 
-// simctl has no home button. Opening Settings over the app gives it the same notifications and background time as
-// going home, without the UI-test helper.
+// simctl has no home button. Opening Settings over the app sends it to the background as going home does, without
+// the UI-test helper.
 const SETTINGS_APP = "com.apple.Preferences";
 
 /** Sends the app on screen to the background by opening Settings over it; the app keeps running. */
