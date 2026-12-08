@@ -145,6 +145,21 @@ export function launchWithOutput(
   return startTool("xcrun", args, onLine, launchEnvironment(environment));
 }
 
+// simctl has no home button. Opening Settings over the app sends it to the background as going home does, without
+// the UI-test helper.
+const SETTINGS_APP = "com.apple.Preferences";
+
+/** Sends the app on screen to the background by opening Settings over it; the app keeps running. */
+export async function sendToBackground(udid: string, signal?: AbortSignal): Promise<void> {
+  try {
+    await simctl(["launch", udid, SETTINGS_APP], signal);
+  } catch (error) {
+    signal?.throwIfAborted();
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Couldn't send the app to the background. ${reason}`, { cause: error });
+  }
+}
+
 /** Quits the app; fails when it isn't running. */
 export async function terminate(udid: string, bundleId: string): Promise<void> {
   await simctl(["terminate", udid, bundleId]);

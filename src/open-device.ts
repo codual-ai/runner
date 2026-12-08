@@ -25,6 +25,8 @@ export interface OpenedDevice<App> {
    * environment variables for the app.
    */
   launch(appId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
+  /** Sends the app on screen to the background, as leaving it does; it keeps running. */
+  sendToBackground(signal?: AbortSignal): Promise<void>;
   /** Quits the app; fails when it isn't running. */
   terminate(appId: string): Promise<void>;
   /** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */
@@ -93,6 +95,7 @@ export async function openDevice<App>(
     show: device.show,
     install: device.install,
     launch: device.launchWithOutput,
+    sendToBackground: device.sendToBackground,
     terminate: device.terminate,
     screenshot: (file, signal) => writeSettledScreenshot(device, file, signal),
     startDriver,

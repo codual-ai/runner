@@ -4,6 +4,16 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased (0.5.0)
+
+### Added
+
+- `device.sendToBackground()` sends the app on screen to the background, as leaving it does, and the app keeps
+  running. On the iOS Simulator it opens Settings over the app. Use it to let an app finish work it does when it
+  goes to the background, such as sending queued requests, before you quit it.
+- `sendToBackground(signal?)` on the `Device` type: a platform you implement must add it, so this is a breaking
+  change for custom platforms.
+
 ## 0.4.0 - 2026-12-06
 
 ### Added

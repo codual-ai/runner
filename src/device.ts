@@ -20,6 +20,8 @@ export interface Device {
   launch(appId: string, options?: LaunchOptions, signal?: AbortSignal): Promise<void>;
   /** Launches like `launch`, then passes on each line the app prints until it exits or is stopped. */
   launchWithOutput(appId: string, onLine: (line: string) => void, options?: LaunchOptions): ToolProcess;
+  /** Sends the app on screen to the background, as leaving it does; it keeps running. */
+  sendToBackground(signal?: AbortSignal): Promise<void>;
   /** Quits the app; fails when it isn't running. */
   terminate(appId: string): Promise<void>;
   /** One PNG of the screen as it is now, not waiting for it to settle. */
