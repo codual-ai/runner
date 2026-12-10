@@ -6,6 +6,11 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 
 ## Unreleased
 
+### Added
+
+- `findApp` finds the app in the folder's `ios` folder when the folder has no Xcode project or workspace, where
+  cross-platform apps keep their iOS app. The app's `folder` stays the one given.
+
 ### Fixed
 
 - `show()` works with Xcode 27, which has no Simulator app: it opens DeviceHub there, which shows the simulator.
