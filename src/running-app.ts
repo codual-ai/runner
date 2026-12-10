@@ -1,4 +1,4 @@
-import type { BuiltApp } from "./app-builder.js";
+import type { BuiltApp, FindOptions } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
 import { claimDevice, writeSettledScreenshot } from "./open-device.js";
 import type { Owner } from "./owner.js";
@@ -24,7 +24,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop"> {
   close(): Promise<void>;
 }
 
-export interface OpenOptions {
+export interface OpenOptions extends FindOptions {
   /** Stops whatever step is running; the simulator is then shut down. */
   signal?: AbortSignal;
   /** What the app is launched with. A function is called as the app is launched, so what it makes is fresh. */
@@ -36,11 +36,11 @@ export async function openApp<App>(
   owner: Owner,
   platform: Platform<App>,
   folder: string,
-  { signal, launch: launchOptions }: OpenOptions = {},
+  { signal, launch: launchOptions, projectFolder }: OpenOptions = {},
 ): Promise<RunningApp<App>> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing.
   const builder = platform.builder(owner);
-  const app = await builder.find(folder, signal);
+  const app = await builder.find(folder, signal, { projectFolder });
   const device = await claimDevice(owner, platform, signal);
   const shutDownAndRelease = async () => {
     try {

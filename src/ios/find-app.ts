@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import type { FindOptions } from "../app-builder.js";
 import { hasCode } from "../has-code.js";
 import { runTool } from "../run-tool.js";
 
@@ -17,12 +18,20 @@ const listSchema = z.union([
   z.object({ workspace: z.object({ schemes: z.array(z.string()) }) }),
 ]);
 
+// Where cross-platform apps keep their iOS app.
+const DEFAULT_PROJECT_FOLDER = "ios";
+
 /**
  * Finds the app in `folder`: its one workspace (or else its one project), and the scheme to build. When `folder` has
- * neither, looks in its `ios` folder, where cross-platform apps keep their iOS app; `folder` stays the app's.
+ * neither, looks in its project folder, `ios` unless given; `folder` stays the app's. Fails for a project folder
+ * outside `folder`.
  */
-export async function findApp(folder: string, signal?: AbortSignal): Promise<IosApp> {
-  const container = await findContainer(folder);
+export async function findApp(
+  folder: string,
+  signal?: AbortSignal,
+  { projectFolder = DEFAULT_PROJECT_FOLDER }: FindOptions = {},
+): Promise<IosApp> {
+  const container = await findContainer(folder, projectFolderIn(folder, projectFolder));
   const listed = listSchema.parse(
     JSON.parse(await runTool("xcodebuild", listArgs(container), LIST_TIMEOUT_MS, signal)),
   );
@@ -30,24 +39,33 @@ export async function findApp(folder: string, signal?: AbortSignal): Promise<Ios
   return { folder, container, scheme: pickScheme(schemes, path.parse(container.path).name) };
 }
 
-async function findContainer(folder: string): Promise<IosApp["container"]> {
-  const found = containerIn(folder, await readdir(folder)) ?? (await containerInIosFolder(folder));
+/** The project folder's path; fails when it isn't a folder inside `folder`. */
+function projectFolderIn(folder: string, projectFolder: string): string {
+  const inside = path.resolve(folder, projectFolder);
+  const relative = path.relative(path.resolve(folder), inside);
+  if (relative === "" || relative.split(path.sep)[0] === ".." || path.isAbsolute(relative))
+    throw new Error("The project folder has to be a folder inside the app's folder, such as ios.");
+  return inside;
+}
+
+async function findContainer(folder: string, projectFolder: string): Promise<IosApp["container"]> {
+  const found = containerIn(folder, await readdir(folder)) ?? (await containerInProjectFolder(projectFolder));
   if (found !== undefined) return found;
+  const name = path.relative(path.resolve(folder), projectFolder);
   throw new Error(
-    "There's no app in this folder or its ios folder: no .xcodeproj or .xcworkspace. Run this in your mobile app's folder.",
+    `There's no app in this folder or its ${name} folder: no .xcodeproj or .xcworkspace. Run this in your mobile app's folder.`,
   );
 }
 
-async function containerInIosFolder(folder: string): Promise<IosApp["container"] | undefined> {
-  const iosFolder = path.join(folder, "ios");
-  const names = await readdir(iosFolder).catch((error: unknown) => {
+async function containerInProjectFolder(projectFolder: string): Promise<IosApp["container"] | undefined> {
+  const names = await readdir(projectFolder).catch((error: unknown) => {
     if (isMissingFolder(error)) return undefined;
     throw error;
   });
-  return names === undefined ? undefined : containerIn(iosFolder, names);
+  return names === undefined ? undefined : containerIn(projectFolder, names);
 }
 
-/** No `ios` folder, or an `ios` file in its place; any other error, such as no permission, is the user's to see. */
+/** No project folder, or a file in its place; any other error, such as no permission, is the user's to see. */
 const isMissingFolder = (error: unknown) => hasCode(error, "ENOENT") || hasCode(error, "ENOTDIR");
 
 /** The folder's one workspace, or else its one project; none when it has neither. */

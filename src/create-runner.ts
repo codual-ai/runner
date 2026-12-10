@@ -1,3 +1,4 @@
+import type { FindOptions } from "./app-builder.js";
 import { findApp as findIosApp, type IosApp } from "./ios/find-app.js";
 import { iosPlatform } from "./ios/platform.js";
 import type { OpenedDevice as OpenedDeviceOf, Simulator as SimulatorOf } from "./open-device.js";
@@ -19,4 +20,5 @@ export function createRunner(options: RunnerOptions): Runner {
 }
 
 /** @deprecated Use `runner.findApp(folder)`. */
-export const findApp = (folder: string, signal?: AbortSignal): Promise<IosApp> => findIosApp(folder, signal);
+export const findApp = (folder: string, signal?: AbortSignal, options?: FindOptions): Promise<IosApp> =>
+  findIosApp(folder, signal, options);

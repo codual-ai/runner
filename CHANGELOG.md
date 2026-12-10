@@ -10,6 +10,8 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 
 - `findApp` finds the app in the folder's `ios` folder when the folder has no Xcode project or workspace, where
   cross-platform apps keep their iOS app. The app's `folder` stays the one given.
+- `projectFolder` for `findApp` and `openApp`: another folder inside the app's folder to look in, such as `iosApp` or
+  `ios/App`.
 
 ### Fixed
 

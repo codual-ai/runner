@@ -47,7 +47,9 @@ still work, and are deprecated.
 
 `runner.openApp(folder)` does all of this in one call and shuts the simulator down on `close()`. Pass
 `{ launch: { arguments, environment } }` to launch the app with arguments and environment variables, or a function
-that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). New builds
+that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). A folder with
+no Xcode project of its own is looked in at its `ios` folder; pass `{ projectFolder: "iosApp" }` (to `openApp`, or
+as `findApp`'s third argument) to look in another. New builds
 install over the app already there, so what it stored, such as a signed-in session, is kept.
 `device.launch(appId, onLine, { arguments, environment })` takes the same options; the variables are set for
 the app only.
