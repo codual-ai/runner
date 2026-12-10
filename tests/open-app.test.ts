@@ -36,6 +36,14 @@ describe("opening an app on any platform", () => {
     expect(looked).toEqual([{ projectFolder: "iosApp" }]);
   });
 
+  it("says which device the app runs on", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const running = await openApp(owner, platform, "/habits");
+    await running.close();
+    expect(running.deviceId).toBe("FAKE");
+  });
+
   it("holds the device until closed, and closes once however often it's asked", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();

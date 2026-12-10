@@ -13,6 +13,8 @@ export interface RunningApp<App> extends Omit<Helper, "stop"> {
   appId: string;
   /** @deprecated Use `appId`. */
   bundleId: string;
+  /** The id of the device the app runs on, such as the simulator's UDID, for tools that look at the app themselves. */
+  readonly deviceId: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
    * couldn't be taken.
@@ -74,6 +76,7 @@ export async function openApp<App>(
       app,
       appId: built.appId,
       bundleId: built.appId,
+      deviceId: device.id,
       launchScreenshot,
       screenshot: (file) => writeSettledScreenshot(device, file, signal),
       describeScreen: started.describeScreen,

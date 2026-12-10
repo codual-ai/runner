@@ -4,6 +4,12 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `RunningApp.deviceId`: the device the app runs on, such as the simulator's UDID.
+
 ## 0.6.0 - 2026-12-09
 
 ### Added
