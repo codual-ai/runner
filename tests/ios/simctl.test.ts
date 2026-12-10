@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { launch, ownSimulator, pickRuntime, type Runtime, shutdown } from "../../src/ios/simctl.js";
+import { launch, ownSimulator, pickRuntime, type Runtime, show, shutdown } from "../../src/ios/simctl.js";
 import { devicesReply, fakeTools, TEST_SIMULATOR } from "../helpers/fake-tools.js";
 
 const runtime = (version: string, isAvailable = true): Runtime => ({
@@ -74,5 +74,59 @@ describe("launch", () => {
       "use letters, digits and underscores, not starting with a digit",
     );
     expect(await calls()).toEqual([]);
+  });
+});
+
+describe("showing the simulator", () => {
+  it("opens the Simulator app on the simulator", async () => {
+    const calls = await fakeTools([]);
+    await show("MINE");
+    expect(await calls()).toEqual([["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", "MINE"]]);
+  });
+
+  it("opens DeviceHub where Xcode 27 has no Simulator app", async () => {
+    const calls = await fakeTools([
+      {
+        call: ["open", "-a", "Simulator"],
+        stderr: "Unable to find application named 'Simulator'",
+        exitCode: 1,
+      },
+    ]);
+    await show("MINE");
+    expect(await calls()).toEqual([
+      ["open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", "MINE"],
+      ["open", "-a", "DeviceHub", "--args", "-CurrentDeviceUDID", "MINE"],
+    ]);
+  });
+
+  it("names the Simulator app's error when neither app opens", async () => {
+    await fakeTools([
+      {
+        call: ["open", "-a", "Simulator"],
+        stderr: "Unable to find application named 'Simulator'",
+        exitCode: 1,
+      },
+      {
+        call: ["open", "-a", "DeviceHub"],
+        stderr: "Unable to find application named 'DeviceHub'",
+        exitCode: 1,
+      },
+    ]);
+    await expect(show("MINE")).rejects.toThrow("Unable to find application named 'Simulator'");
+  });
+
+  it("rejects with the stop's reason when stopped while opening DeviceHub", async () => {
+    await fakeTools([
+      {
+        call: ["open", "-a", "Simulator"],
+        stderr: "Unable to find application named 'Simulator'",
+        exitCode: 1,
+      },
+      { call: ["open", "-a", "DeviceHub"], hangMs: 60_000 },
+    ]);
+    const stop = new AbortController();
+    const showing = show("MINE", stop.signal);
+    setTimeout(() => stop.abort(new Error("stopped")), 500);
+    await expect(showing).rejects.toThrow("stopped");
   });
 });
