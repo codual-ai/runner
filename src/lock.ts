@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { hasCode } from "./has-code.js";
 
 const PID = /^\d+$/;
 const RECLAIM_SUFFIX = ".reclaim";
@@ -75,9 +76,6 @@ async function readOwner(lock: string): Promise<string> {
     throw error;
   }
 }
-
-const hasCode = (error: unknown, code: string) =>
-  error instanceof Error && "code" in error && error.code === code;
 
 function isRunning(pid: number): boolean {
   try {

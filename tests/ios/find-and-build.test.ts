@@ -1,6 +1,7 @@
-import { mkdir } from "node:fs/promises";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { createRunner, findApp as packageFindApp } from "../../src/create-runner.js";
 import { builtApp, derivedDataFor, targetArgs } from "../../src/ios/build.js";
 import { findApp, pickScheme } from "../../src/ios/find-app.js";
 import { runTool } from "../../src/run-tool.js";
@@ -10,7 +11,7 @@ const CACHE = "/caches/codual-test";
 
 async function appFolder(...containers: string[]): Promise<string> {
   const folder = await tempFolder();
-  await Promise.all(containers.map((name) => mkdir(path.join(folder, name))));
+  await Promise.all(containers.map((name) => mkdir(path.join(folder, name), { recursive: true })));
   return folder;
 }
 
@@ -33,8 +34,79 @@ describe("findApp", () => {
     ]);
   });
 
+  it("finds the app in the folder's ios folder, as cross-platform apps keep it, and keeps the folder as the app's", async () => {
+    const folder = await appFolder(
+      path.join("ios", "Habits.xcodeproj"),
+      path.join("ios", "Habits.xcworkspace"),
+    );
+    await fakeTools([listReply("workspace", ["Habits"])]);
+    expect(await findApp(folder)).toEqual({
+      folder,
+      container: { kind: "workspace", path: path.join(folder, "ios", "Habits.xcworkspace") },
+      scheme: "Habits",
+    });
+  });
+
+  it("looks in the project folder it's given instead, however deep inside the app's folder", async () => {
+    for (const projectFolder of ["iosApp", path.join("ios", "App"), "..ios"]) {
+      const folder = await appFolder(path.join(projectFolder, "App.xcodeproj"));
+      await fakeTools([listReply("project", ["App"])]);
+      expect(await findApp(folder, undefined, { projectFolder })).toEqual({
+        folder,
+        container: { kind: "project", path: path.join(folder, projectFolder, "App.xcodeproj") },
+        scheme: "App",
+      });
+    }
+    const elsewhere = await appFolder(path.join("ios", "App.xcodeproj"));
+    await expect(findApp(elsewhere, undefined, { projectFolder: "iosApp" })).rejects.toThrow(
+      /no app in this folder or its iosApp folder/,
+    );
+  });
+
+  it("passes the project folder on from the runner and the package's findApp", async () => {
+    const folder = await appFolder(path.join("iosApp", "App.xcodeproj"));
+    await fakeTools([listReply("project", ["App"])]);
+    const options = { projectFolder: "iosApp" };
+    const runner = createRunner({ name: "Test" });
+    for (const found of [
+      await runner.findApp(folder, undefined, options),
+      await packageFindApp(folder, undefined, options),
+    ])
+      expect(found.container.path).toBe(path.join(folder, "iosApp", "App.xcodeproj"));
+  });
+
+  it("refuses a project folder outside the app's folder, before looking", async () => {
+    const folder = await appFolder();
+    for (const projectFolder of ["..", path.join("..", "other"), "/tmp", ".", ""])
+      await expect(findApp(folder, undefined, { projectFolder })).rejects.toThrow(
+        "The project folder has to be a folder inside the app's folder",
+      );
+  });
+
+  it("says why it couldn't look in the ios folder, rather than that there's no app", async () => {
+    const lockedIos = await appFolder("ios");
+    await chmod(path.join(lockedIos, "ios"), 0o000);
+    try {
+      await expect(findApp(lockedIos)).rejects.toThrow(/EACCES/);
+    } finally {
+      await chmod(path.join(lockedIos, "ios"), 0o755);
+    }
+  });
+
+  it("prefers a project in the folder itself to one in its ios folder", async () => {
+    const folder = await appFolder("Habits.xcodeproj", "ios", path.join("ios", "Other.xcodeproj"));
+    await fakeTools([listReply("project", ["Habits"])]);
+    expect((await findApp(folder)).container.path).toBe(path.join(folder, "Habits.xcodeproj"));
+  });
+
   it("refuses a folder with no Xcode project, or two", async () => {
-    await expect(findApp(await appFolder())).rejects.toThrow(/no app in this folder/);
+    await expect(findApp(await appFolder())).rejects.toThrow(/no app in this folder or its ios folder/);
+    await expect(findApp(await appFolder("ios"))).rejects.toThrow(/no app in this folder or its ios folder/);
+    const iosFile = await tempFolder();
+    await writeFile(path.join(iosFile, "ios"), "");
+    await expect(findApp(iosFile)).rejects.toThrow(/no app in this folder or its ios folder/);
+    const twoInIos = await appFolder(path.join("ios", "One.xcodeproj"), path.join("ios", "Two.xcodeproj"));
+    await expect(findApp(twoInIos)).rejects.toThrow(/Found One.xcodeproj, Two.xcodeproj/);
     const twoProjects = await appFolder("One.xcodeproj", "Two.xcodeproj");
     await expect(findApp(twoProjects)).rejects.toThrow(/Found One.xcodeproj, Two.xcodeproj/);
   });

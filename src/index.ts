@@ -1,4 +1,4 @@
-export type { AppBuilder, BuiltApp } from "./app-builder.js";
+export type { AppBuilder, BuiltApp, FindOptions } from "./app-builder.js";
 export {
   createRunner,
   findApp,

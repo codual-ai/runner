@@ -18,6 +18,24 @@ describe("opening an app on any platform", () => {
     expect(calls.slice(2)).toEqual(["boot", "install", "launch", "stop", "shutDown"]);
   });
 
+  it("looks for the app in the project folder it's given", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const looked: unknown[] = [];
+    const finding: typeof platform = {
+      ...platform,
+      builder: (builderOwner) => ({
+        ...platform.builder(builderOwner),
+        find: async (folder, _signal, options) => {
+          looked.push(options);
+          return { folder };
+        },
+      }),
+    };
+    await (await openApp(owner, finding, "/habits", { projectFolder: "iosApp" })).close();
+    expect(looked).toEqual([{ projectFolder: "iosApp" }]);
+  });
+
   it("holds the device until closed, and closes once however often it's asked", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();

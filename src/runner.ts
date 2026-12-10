@@ -1,3 +1,4 @@
+import type { FindOptions } from "./app-builder.js";
 import { type OpenedDevice, openDevice, type Simulator } from "./open-device.js";
 import { ownerFor } from "./owner.js";
 import type { Platform } from "./platform.js";
@@ -18,8 +19,8 @@ export interface Runner<App> {
   deviceName: string;
   /** @deprecated Use `deviceName`. */
   simulatorName: string;
-  /** The app in `folder`; fails with a plain message when there is none, or several. */
-  findApp(folder: string, signal?: AbortSignal): Promise<App>;
+  /** The app in `folder`, or in its project folder; fails with a plain message when there is none, or several. */
+  findApp(folder: string, signal?: AbortSignal, options?: FindOptions): Promise<App>;
   /** Claims the runner's device for this process, creating it the first time; fails while another run holds it. */
   openDevice(signal?: AbortSignal): Promise<OpenedDevice<App>>;
   /** @deprecated Use `openDevice`. */
