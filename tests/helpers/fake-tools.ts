@@ -45,11 +45,11 @@ export async function tempFolder(): Promise<string> {
   return folder;
 }
 
-/** Puts fake `xcrun` and `xcodebuild` first on the PATH and returns the calls they get. */
+/** Puts fake `xcrun`, `xcodebuild` and `open` first on the PATH and returns the calls they get. */
 export async function fakeTools(replies: readonly FakeReply[]): Promise<() => Promise<string[][]>> {
   const bin = await tempFolder();
   await writeFile(path.join(bin, "replies.json"), JSON.stringify(replies));
-  for (const tool of ["xcrun", "xcodebuild"]) {
+  for (const tool of ["xcrun", "xcodebuild", "open"]) {
     await writeFile(path.join(bin, tool), SCRIPT);
     await chmod(path.join(bin, tool), 0o755);
   }

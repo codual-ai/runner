@@ -81,9 +81,21 @@ export async function boot(udid: string, signal?: AbortSignal): Promise<void> {
   await simctl(["status_bar", udid, "override", ...STATUS_BAR], signal);
 }
 
-/** Brings the simulator up in the Simulator app, so a user can watch or try the app by hand. */
+/**
+ * Brings the simulator up in the Simulator app, so a user can watch or try the app by hand. Xcode 27 has no Simulator
+ * app; its DeviceHub app shows the simulator instead. A failure names the Simulator app's error.
+ */
 export async function show(udid: string, signal?: AbortSignal): Promise<void> {
-  await runTool("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid], SDK_TIMEOUT_MS, signal);
+  const openOn = (app: string) =>
+    runTool("open", ["-a", app, "--args", "-CurrentDeviceUDID", udid], SDK_TIMEOUT_MS, signal);
+  try {
+    await openOn("Simulator");
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    await openOn("DeviceHub").catch((deviceHubError: unknown) => {
+      throw signal?.aborted ? deviceHubError : error;
+    });
+  }
 }
 
 /** Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. */
