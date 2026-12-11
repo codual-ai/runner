@@ -11,7 +11,7 @@ By taking part, you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Checks
 
-CI runs these; run them before a pull request. You need Node 22.12 or later and pnpm.
+CI runs these; run them before a pull request. You need Node 22.12 or later and pnpm 10.
 
 ```sh
 pnpm install

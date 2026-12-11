@@ -54,7 +54,7 @@ describe("the runner's own simulator", () => {
     await fakeTools([
       devicesReply(
         { ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME },
-        { ...SOMEONE_ELSES, udid: "MINE", name: "Renamed" },
+        { ...TEST_SIMULATOR, name: "Renamed" },
       ),
     ]);
     expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("MINE");
@@ -94,14 +94,17 @@ describe("the runner's own simulator", () => {
     expect(touches(await calls(), SOMEONE_ELSES.udid)).toBe(false);
   });
 
-  it("only shuts down its own booted simulator", async () => {
-    const calls = await fakeTools([
-      devicesReply(SOMEONE_ELSES, { ...SOMEONE_ELSES, udid: "MINE", name: SIMULATOR_NAME }),
-    ]);
-    await shutdown(SOMEONE_ELSES.udid, SIMULATOR_NAME);
-    expect((await calls()).some((call) => call[2] === "shutdown")).toBe(false);
-    await shutdown("MINE", SIMULATOR_NAME);
+  it("shuts down its own simulator when booted, even after it was renamed, and touches no other", async () => {
+    const calls = await fakeTools([devicesReply(SOMEONE_ELSES, { ...TEST_SIMULATOR, name: "Renamed" })]);
+    await shutdown("MINE");
     expect(await calls()).toContainEqual(["xcrun", "simctl", "shutdown", "MINE"]);
+    expect(touches(await calls(), SOMEONE_ELSES.udid)).toBe(false);
+  });
+
+  it("leaves its simulator alone when it is already shut down", async () => {
+    const calls = await fakeTools([devicesReply({ ...TEST_SIMULATOR, state: "Shutdown" })]);
+    await shutdown("MINE");
+    expect((await calls()).some((call) => call[2] === "shutdown")).toBe(false);
   });
 });
 
