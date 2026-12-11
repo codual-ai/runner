@@ -22,6 +22,6 @@ export async function ownSimulatorDevice(
     sendToBackground: (signal) => simctl.sendToBackground(udid, signal),
     terminate: (appId) => simctl.terminate(udid, appId),
     captureScreen: (signal) => simctl.captureScreen(udid, cacheDir, signal),
-    shutDown: () => simctl.shutdown(udid, name),
+    shutDown: () => simctl.shutdown(udid),
   };
 }

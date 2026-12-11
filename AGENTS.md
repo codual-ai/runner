@@ -6,10 +6,12 @@ small.
 
 ## Layout
 
-- `src`: the library. `index.ts` is the public API; `runner.ts` creates a runner, `simulator.ts` and `lock.ts` own
-  the tool's simulator, `build.ts` and `find-app.ts` build the app, `helper.ts` drives the UI-test helper,
-  `supervisor.ts` and `supervisor-process.cjs` stop every process the runner starts, `sign-in.ts` holds the
-  sign-in checks.
+- `src`: the library. `index.ts` is the public API; `create-runner.ts` creates a runner for iOS on `runner.ts`,
+  `open-device.ts` and `lock.ts` claim the tool's device, `running-app.ts` opens an app in one call,
+  `supervisor.ts` and `supervisor-process.cjs` stop every process the runner starts, `sign-in.ts` holds the sign-in
+  checks.
+- `src/ios`: the iOS Simulator. `simctl.ts` and `simulator-record.ts` own the tool's simulator, `find-app.ts` and
+  `build.ts` build the app, `xcuitest-driver.ts` drives the UI-test helper.
 - `helper`: the UI-test helper, an Xcode project shipped inside the package and built on the user's machine.
 - `tests`: unit tests with fake tools (`tests/helpers`), and one end-to-end test that runs only when asked.
 

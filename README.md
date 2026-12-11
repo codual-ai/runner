@@ -15,6 +15,32 @@ npm install @codual/runner
 
 Needs macOS with Xcode and an iOS simulator runtime, and Node.js 22.12 or later.
 
+## Quick start
+
+Install it in an empty folder as above, and save this there as `try.mjs`:
+
+```js
+import { createRunner, formatScreen } from "@codual/runner";
+
+const runner = createRunner({ name: "Try" });
+const app = await runner.openApp(process.argv[2] ?? ".");
+try {
+  console.log(formatScreen(await app.describeScreen()));
+  await app.screenshot("screen.png");
+} finally {
+  await app.close();
+}
+```
+
+Then run it with your app's folder:
+
+```sh
+node try.mjs path/to/MyApp
+```
+
+It builds your app, opens it on a simulator named `Codual Try iPhone`, prints what's on the screen, saves
+`screen.png` and shuts the simulator down. The first run takes a few minutes; later builds are faster.
+
 ## Example
 
 ```ts

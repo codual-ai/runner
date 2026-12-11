@@ -99,6 +99,16 @@ describe("findApp", () => {
     expect((await findApp(folder)).container.path).toBe(path.join(folder, "Habits.xcodeproj"));
   });
 
+  it("says plainly when there's no folder at the path, such as a mistyped one", async () => {
+    const missing = path.join(await tempFolder(), "MyAap");
+    await expect(findApp(missing)).rejects.toThrow(
+      `There's no folder at ${missing}. Check the path to your app.`,
+    );
+    const file = path.join(await tempFolder(), "MyApp");
+    await writeFile(file, "");
+    await expect(findApp(file)).rejects.toThrow(`There's no folder at ${file}.`);
+  });
+
   it("refuses a folder with no Xcode project, or two", async () => {
     await expect(findApp(await appFolder())).rejects.toThrow(/no app in this folder or its ios folder/);
     await expect(findApp(await appFolder("ios"))).rejects.toThrow(/no app in this folder or its ios folder/);

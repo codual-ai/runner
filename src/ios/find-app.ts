@@ -49,12 +49,24 @@ function projectFolderIn(folder: string, projectFolder: string): string {
 }
 
 async function findContainer(folder: string, projectFolder: string): Promise<IosApp["container"]> {
-  const found = containerIn(folder, await readdir(folder)) ?? (await containerInProjectFolder(projectFolder));
+  const found =
+    containerIn(folder, await readFolder(folder)) ?? (await containerInProjectFolder(projectFolder));
   if (found !== undefined) return found;
   const name = path.relative(path.resolve(folder), projectFolder);
   throw new Error(
     `There's no app in this folder or its ${name} folder: no .xcodeproj or .xcworkspace. Run this in your mobile app's folder.`,
   );
+}
+
+/** The app folder's names; fails plainly when there's no folder at that path, such as for a mistyped one. */
+async function readFolder(folder: string): Promise<string[]> {
+  try {
+    return await readdir(folder);
+  } catch (error) {
+    if (isMissingFolder(error))
+      throw new Error(`There's no folder at ${folder}. Check the path to your app.`);
+    throw error;
+  }
 }
 
 async function containerInProjectFolder(projectFolder: string): Promise<IosApp["container"] | undefined> {

@@ -207,9 +207,8 @@ export async function captureScreen(udid: string, folder: string, signal?: Abort
   }
 }
 
-/** Shuts the simulator down, but only if it is booted and still named `name`. */
-export async function shutdown(udid: string, name: string): Promise<void> {
+/** Shuts the runner's own simulator down if it is booted, even after someone renamed it. */
+export async function shutdown(udid: string): Promise<void> {
   const device = (await listDevices()).find((candidate) => candidate.udid === udid);
-  if (device !== undefined && isNamed(device, name) && device.state === "Booted")
-    await simctl(["shutdown", udid]);
+  if (device?.state === "Booted") await simctl(["shutdown", udid]);
 }
