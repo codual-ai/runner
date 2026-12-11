@@ -23,6 +23,14 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const STOP_TIMEOUT_MS = 15_000;
 const POLL_MS = 50;
 const LOG_LINES = 5;
+/** What the simulator says when it's too busy to open the helper yet, such as while another app is still starting. */
+const SIMULATOR_BUSY = /failed preflight checks|reason: Busy/;
+/** How often, and how long apart, the helper is started again on a busy simulator before giving up. */
+const BUSY_RETRIES = 3;
+const BUSY_WAIT_MS = 10_000;
+
+/** The helper couldn't open because the simulator was busy; starting it again a little later usually works. */
+class SimulatorBusyError extends Error {}
 
 const responseSchema = z.object({
   id: z.number(),
@@ -85,6 +93,8 @@ export interface HelperOptions {
   testPlan: string;
   udid: string;
   bundleId: string;
+  /** How long to wait before starting the helper again on a busy simulator; 10 s unless a test needs it shorter. */
+  busyWaitMs?: number;
 }
 
 /**
@@ -92,27 +102,69 @@ export interface HelperOptions {
  * stops the request that is waiting; `stop` still ends the runner.
  */
 export async function startHelper(options: HelperOptions, signal?: AbortSignal): Promise<ScreenDriver> {
-  await mkdir(options.cacheDir, { recursive: true });
-  const folder = await mkdtemp(path.join(options.cacheDir, "helper-session-"));
-  const runner = await spawnRunner(folder, options);
-  const channel = openChannel(folder, runner, signal);
+  let session = await openSession(options, signal);
+  let isStopped = false;
+  // A busy simulator only stops the helper before its first answer, so the first request is sent again to a new one,
+  // and the others wait for it.
+  const sendFirst = async (request: Request, retriesLeft: number): Promise<Response> => {
+    try {
+      return await session.channel.send(request);
+    } catch (error) {
+      if (!(error instanceof SimulatorBusyError) || retriesLeft === 0) throw error;
+      await session.close();
+      await delay(options.busyWaitMs ?? BUSY_WAIT_MS, undefined, { signal });
+      if (isStopped) throw error;
+      session = await openSession(options, signal);
+      return sendFirst(request, retriesLeft - 1);
+    }
+  };
+  // The first request's outcome: once it answers the helper is up; if it fails, so do the requests waiting on it.
+  let started: Promise<unknown> | undefined;
+  const send = (request: Request): Promise<Response> => {
+    if (started !== undefined) return started.then(() => session.channel.send(request));
+    const first = sendFirst(request, BUSY_RETRIES);
+    started = first;
+    return first;
+  };
   const describeScreen = async () => {
-    const { screen } = await channel.send({ command: "describe" });
+    const { screen } = await send({ command: "describe" });
     if (screen === undefined) throw new Error("The UI-test helper sent no screen.");
     return compactScreen(screen);
   };
   return {
     describeScreen,
     async tap(x, y) {
-      await channel.send({ command: "tap", x, y });
+      await send({ command: "tap", x, y });
     },
     async swipe(from, to) {
-      await channel.send({ command: "swipe", x: from.x, y: from.y, toX: to.x, toY: to.y });
+      await send({ command: "swipe", x: from.x, y: from.y, toX: to.x, toY: to.y });
     },
     async typeText(text) {
-      await channel.send({ command: "type", text });
+      await send({ command: "type", text });
     },
     async stop() {
+      isStopped = true;
+      await started?.catch(() => undefined);
+      await session.close();
+    },
+  };
+}
+
+/** One start of the helper, in its own folder. */
+interface Session {
+  channel: Channel;
+  /** Stops the helper and removes its folder. */
+  close(): Promise<void>;
+}
+
+async function openSession(options: HelperOptions, signal: AbortSignal | undefined): Promise<Session> {
+  await mkdir(options.cacheDir, { recursive: true });
+  const folder = await mkdtemp(path.join(options.cacheDir, "helper-session-"));
+  const runner = await spawnRunner(folder, options);
+  const channel = openChannel(folder, runner, signal);
+  return {
+    channel,
+    async close() {
       if (runner.pid !== undefined && runner.exitCode === null) {
         await channel.post({ command: "stop" });
         await waitForExit(runner, STOP_TIMEOUT_MS);
@@ -212,12 +264,25 @@ async function awaitResponse(
   while (Date.now() < giveUpAt) {
     signal?.throwIfAborted();
     if (runner.pid === undefined) throw new Error("The UI-test helper couldn't start xcodebuild.");
-    if (runner.exitCode !== null) throw new Error(`The UI-test helper stopped:\n${await logTail(folder)}`);
+    // An answer written just before the helper stopped still counts, so a request that was done isn't sent again.
     const response = await readResponse(folder);
     if (response?.id === id) return response;
+    if (runner.exitCode !== null) {
+      // Read once more: the answer may have landed between the read above and the exit.
+      const lastResponse = await readResponse(folder);
+      if (lastResponse?.id === id) return lastResponse;
+      throw await stoppedError(folder);
+    }
     await delay(POLL_MS);
   }
   throw new Error(`The UI-test helper didn't answer within ${timeoutMs / 1000} s.`);
+}
+
+/** Why the helper stopped, ending with its log's last lines: a busy simulator, to start it again, or any other. */
+async function stoppedError(folder: string): Promise<Error> {
+  const log = await readFile(path.join(folder, "helper.log"), "utf8");
+  const message = `The UI-test helper stopped:\n${lastLines(log)}`;
+  return SIMULATOR_BUSY.test(log) ? new SimulatorBusyError(message) : new Error(message);
 }
 
 /** The runner's latest response, or undefined before its first one. */
@@ -230,10 +295,7 @@ async function readResponse(folder: string): Promise<Response | undefined> {
   }
 }
 
-async function logTail(folder: string): Promise<string> {
-  const log = await readFile(path.join(folder, "helper.log"), "utf8");
-  return log.trim().split("\n").slice(-LOG_LINES).join("\n");
-}
+const lastLines = (log: string) => log.trim().split("\n").slice(-LOG_LINES).join("\n");
 
 async function waitForExit(runner: ChildProcess, timeoutMs: number): Promise<void> {
   const exited = new Promise((resolve) => runner.once("exit", resolve));

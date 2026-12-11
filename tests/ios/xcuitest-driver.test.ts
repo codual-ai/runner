@@ -37,4 +37,24 @@ describe("the UI-test helper", () => {
       ],
     ]);
   });
+
+  it("starts again on a busy simulator, three more times at most, then says why it stopped", async () => {
+    const cacheDir = await tempFolder();
+    const busy =
+      'The request was denied by service delegate (SBMainWorkspace) for reason: Busy ("Application failed preflight checks").';
+    const calls = await fakeTools([
+      { call: ["xcodebuild", "test-without-building"], stderr: busy, exitCode: 65 },
+    ]);
+    const helper = await startHelper({
+      cacheDir,
+      testPlan: "plan",
+      udid: "MINE",
+      bundleId: "ai.habits",
+      busyWaitMs: 10,
+    });
+    await expect(helper.describeScreen()).rejects.toThrow("failed preflight checks");
+    await helper.stop();
+    const starts = (await calls()).filter((call) => call.includes("test-without-building"));
+    expect(starts).toHaveLength(4);
+  });
 });

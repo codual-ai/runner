@@ -5,6 +5,7 @@ import type { BuiltApp } from "../app-builder.js";
 import type { LaunchOptions } from "../device.js";
 import { runTool } from "../run-tool.js";
 import { startTool, type ToolProcess } from "../tool-process.js";
+import { readRecordedSimulator, recordSimulator } from "./simulator-record.js";
 
 const DEVICE_TYPE = "iPhone 16";
 
@@ -31,11 +32,27 @@ export type Runtime = z.infer<typeof runtimeSchema>;
 const simctl = (args: readonly string[], signal?: AbortSignal) =>
   runTool("xcrun", ["simctl", ...args], SIMCTL_TIMEOUT_MS, signal);
 
-/** The UDID of the simulator named `name`, created the first time; no other simulator is ever changed. */
-export async function ownSimulator(name: string, signal?: AbortSignal): Promise<string> {
+/**
+ * The UDID of the runner's own simulator: the one recorded in `recordFile` when it's still there, else a new one
+ * named `name`, recorded there. A simulator is never taken by its name alone once one is recorded, so one made by
+ * hand with the same name is never changed. Before any record, the one an earlier version made by that name is kept,
+ * when it's the only one by that name.
+ */
+export async function ownSimulator(name: string, recordFile: string, signal?: AbortSignal): Promise<string> {
+  // Every simulator, usable or not, so one by its name whose runtime is gone still makes the name ambiguous.
   const devices = await listDevices(signal);
-  const existing = devices.find((device) => isNamed(device, name) && device.isAvailable);
-  if (existing !== undefined) return existing.udid;
+  const recorded = await readRecordedSimulator(recordFile);
+  const earlier =
+    recorded === undefined ? onlyOne(devices.filter((device) => isNamed(device, name))) : undefined;
+  const candidate = devices.find((device) => device.udid === recorded) ?? earlier;
+  const kept = candidate?.isAvailable === true ? candidate : undefined;
+  const udid = kept?.udid ?? (await createSimulator(name, signal));
+  if (udid !== recorded) await recordSimulator(recordFile, udid);
+  return udid;
+}
+
+/** Creates a simulator named `name`: an iPhone 16 on the newest runtime this Xcode can test on. */
+async function createSimulator(name: string, signal?: AbortSignal): Promise<string> {
   const { runtimes } = runtimesSchema.parse(JSON.parse(await simctl(["list", "runtimes", "-j"], signal)));
   const sdkVersion = await runTool(
     "xcrun",
@@ -64,6 +81,8 @@ export function pickRuntime(runtimes: readonly Runtime[], sdkVersion: string): R
 }
 
 const majorVersion = (version: string) => Number(version.split(".")[0]);
+
+const onlyOne = <T>(items: readonly T[]): T | undefined => (items.length === 1 ? items[0] : undefined);
 
 /** Names differing only in case are one simulator, as runner names are. */
 const isNamed = (device: { name: string }, name: string) => device.name.toLowerCase() === name.toLowerCase();

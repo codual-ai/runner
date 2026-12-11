@@ -13,6 +13,8 @@ export interface Owner {
   secretVariables: readonly string[];
   /** Held while a run uses the simulator; at one place per simulator, whatever the cache folder. */
   lockFile: string;
+  /** Records which simulator the runner created, so it never takes another by its name; beside the lock. */
+  simulatorRecord: string;
 }
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
@@ -32,5 +34,6 @@ export function ownerFor(
     cacheDir: cacheDir ?? path.join(caches, `codual-${key}`),
     secretVariables,
     lockFile: path.join(caches, "codual-runner", "locks", `${key}.lock`),
+    simulatorRecord: path.join(caches, "codual-runner", "simulators", `${key}.json`),
   };
 }
