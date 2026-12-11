@@ -7,6 +7,6 @@ import { prepareXcuitestDriver } from "./xcuitest-driver.js";
 /** Xcode builds, the tool's own simulator, and the XCUITest helper. */
 export const iosPlatform: Platform<IosApp> = {
   builder: xcodeBuilder,
-  ownDevice: (owner, signal) => ownSimulatorDevice(owner.simulatorName, owner.cacheDir, signal),
+  ownDevice: (owner, signal) => ownSimulatorDevice(owner, signal),
   prepareDriver: (owner, signal) => prepareXcuitestDriver(owner.cacheDir, signal),
 };

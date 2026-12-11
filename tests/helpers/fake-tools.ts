@@ -86,5 +86,6 @@ export async function testOwner(): Promise<Owner> {
     cacheDir,
     secretVariables: [],
     lockFile: path.join(cacheDir, "run.lock"),
+    simulatorRecord: path.join(cacheDir, "simulator.json"),
   };
 }

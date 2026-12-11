@@ -1,6 +1,8 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { launch, ownSimulator, pickRuntime, type Runtime, show, shutdown } from "../../src/ios/simctl.js";
-import { devicesReply, fakeTools, TEST_SIMULATOR } from "../helpers/fake-tools.js";
+import { readRecordedSimulator, recordSimulator } from "../../src/ios/simulator-record.js";
+import { devicesReply, fakeTools, TEST_SIMULATOR, tempFolder } from "../helpers/fake-tools.js";
 
 const runtime = (version: string, isAvailable = true): Runtime => ({
   identifier: `SimRuntime.iOS-${version}`,
@@ -15,13 +17,59 @@ const SOMEONE_ELSES = { ...TEST_SIMULATOR, udid: "OTHER", name: "Codual iPhone 1
 
 const touches = (calls: string[][], udid: string) => calls.some((call) => call.includes(udid));
 
+const newRecord = async () => path.join(await tempFolder(), "simulator.json");
+const CREATES_NEW = [
+  { call: ["xcrun", "simctl", "list", "runtimes"], stdout: JSON.stringify({ runtimes: RUNTIMES }) },
+  { call: ["xcrun", "--sdk"], stdout: "18.5\n" },
+  { call: ["xcrun", "simctl", "create"], stdout: "NEW\n" },
+];
+
 describe("the runner's own simulator", () => {
-  it("reuses the simulator with its name", async () => {
+  it("keeps the one an earlier version made by its name, and records it", async () => {
+    const record = await newRecord();
     const calls = await fakeTools([
       devicesReply(SOMEONE_ELSES, { ...SOMEONE_ELSES, udid: "MINE", name: SIMULATOR_NAME }),
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME)).toBe("MINE");
+    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("MINE");
     expect((await calls()).some((call) => call[2] === "create")).toBe(false);
+    expect(await readRecordedSimulator(record)).toBe("MINE");
+  });
+
+  it("creates its own when, before any record, more than one simulator has its name", async () => {
+    const record = await newRecord();
+    const calls = await fakeTools([
+      devicesReply(
+        { ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME },
+        { ...SOMEONE_ELSES, udid: "EARLIER", name: SIMULATOR_NAME },
+      ),
+      ...CREATES_NEW,
+    ]);
+    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("NEW");
+    expect(touches(await calls(), "BY HAND") || touches(await calls(), "EARLIER")).toBe(false);
+  });
+
+  it("reuses the recorded one, even renamed, over another with its name", async () => {
+    const record = await newRecord();
+    await recordSimulator(record, "MINE");
+    await fakeTools([
+      devicesReply(
+        { ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME },
+        { ...SOMEONE_ELSES, udid: "MINE", name: "Renamed" },
+      ),
+    ]);
+    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("MINE");
+  });
+
+  it("creates and records a new one when the recorded one is gone, never taking one by its name", async () => {
+    const record = await newRecord();
+    await recordSimulator(record, "DELETED");
+    const calls = await fakeTools([
+      devicesReply({ ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME }),
+      ...CREATES_NEW,
+    ]);
+    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("NEW");
+    expect(touches(await calls(), "BY HAND")).toBe(false);
+    expect(await readRecordedSimulator(record)).toBe("NEW");
   });
 
   it("creates one with its name on the newest runtime this Xcode can test on, touching no other", async () => {
@@ -32,11 +80,9 @@ describe("the runner's own simulator", () => {
         name: SIMULATOR_NAME,
         isAvailable: false,
       }),
-      { call: ["xcrun", "simctl", "list", "runtimes"], stdout: JSON.stringify({ runtimes: RUNTIMES }) },
-      { call: ["xcrun", "--sdk"], stdout: "18.5\n" },
-      { call: ["xcrun", "simctl", "create"], stdout: "NEW\n" },
+      ...CREATES_NEW,
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME)).toBe("NEW");
+    expect(await ownSimulator(SIMULATOR_NAME, await newRecord())).toBe("NEW");
     expect(await calls()).toContainEqual([
       "xcrun",
       "simctl",
