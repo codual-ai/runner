@@ -4,6 +4,26 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.7.1 - 2026-12-10
+
+### Added
+
+- A quick start in the README that you can copy and run.
+
+### Changed
+
+- The `Owner` type has a new `simulatorRecord` field: where the runner records its simulator's id.
+
+### Fixed
+
+- The runner reuses only the simulator it created, recorded by its id, and no longer one someone else named like
+  it. The first time, a lone available simulator with its name, likely made by an earlier version, is adopted.
+- When the simulator is busy as the UI-test helper starts, the helper is started again, up to 3 times, 10 seconds
+  apart.
+- The simulator is shut down at the end even after someone renamed it.
+- A mistyped app folder says there's no folder at that path, instead of "ENOENT".
+- A step no longer fails when the UI-test helper answers and then exits straight away.
+
 ## 0.7.0 - 2026-12-10
 
 ### Added
