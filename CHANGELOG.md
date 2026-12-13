@@ -4,6 +4,15 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 - 2026-12-13
+
+### Added
+
+- `createRunner({ name, model })` runs on a chosen iPhone model, such as `"iPhone 17 Pro"`, on a simulator of its
+  own named `Codual <name> iPhone 17 Pro`. Each model keeps its own app data; models share the tool's builds and
+  one run at a time. Without `model`, it's the iPhone 16 and the names it always had.
+- The `Owner` type has a new optional `model` field.
+
 ## 0.7.1 - 2026-12-10
 
 ### Added
