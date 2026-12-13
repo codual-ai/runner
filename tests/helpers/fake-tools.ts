@@ -83,6 +83,7 @@ export async function testOwner(): Promise<Owner> {
   return {
     name: "Test",
     simulatorName: TEST_SIMULATOR.name,
+    model: "iPhone 16",
     cacheDir,
     secretVariables: [],
     lockFile: path.join(cacheDir, "run.lock"),

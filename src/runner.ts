@@ -11,6 +11,8 @@ export interface RunnerOptions {
   cacheDir?: string | undefined;
   /** Variables of this process that app builds don't see, since Xcode saves a build's environment to disk. */
   secretVariables?: readonly string[];
+  /** The iPhone model to run on, such as "iPhone 17 Pro"; by default an iPhone 16. Each model is its own device. */
+  model?: string | undefined;
 }
 
 /** Builds apps and runs them on one tool's own device. */
@@ -31,9 +33,9 @@ export interface Runner<App> {
 
 export function runnerOn<App>(
   platform: Platform<App>,
-  { name, cacheDir, secretVariables }: RunnerOptions,
+  { name, cacheDir, secretVariables, model }: RunnerOptions,
 ): Runner<App> {
-  const owner = ownerFor(name, cacheDir, secretVariables);
+  const owner = ownerFor(name, cacheDir, secretVariables, model);
   return {
     deviceName: owner.simulatorName,
     simulatorName: owner.simulatorName,

@@ -30,7 +30,7 @@ describe("the runner's own simulator", () => {
     const calls = await fakeTools([
       devicesReply(SOMEONE_ELSES, { ...SOMEONE_ELSES, udid: "MINE", name: SIMULATOR_NAME }),
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("MINE");
+    expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", record)).toBe("MINE");
     expect((await calls()).some((call) => call[2] === "create")).toBe(false);
     expect(await readRecordedSimulator(record)).toBe("MINE");
   });
@@ -44,7 +44,7 @@ describe("the runner's own simulator", () => {
       ),
       ...CREATES_NEW,
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("NEW");
+    expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", record)).toBe("NEW");
     expect(touches(await calls(), "BY HAND") || touches(await calls(), "EARLIER")).toBe(false);
   });
 
@@ -57,7 +57,7 @@ describe("the runner's own simulator", () => {
         { ...TEST_SIMULATOR, name: "Renamed" },
       ),
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("MINE");
+    expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", record)).toBe("MINE");
   });
 
   it("creates and records a new one when the recorded one is gone, never taking one by its name", async () => {
@@ -67,7 +67,7 @@ describe("the runner's own simulator", () => {
       devicesReply({ ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME }),
       ...CREATES_NEW,
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME, record)).toBe("NEW");
+    expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", record)).toBe("NEW");
     expect(touches(await calls(), "BY HAND")).toBe(false);
     expect(await readRecordedSimulator(record)).toBe("NEW");
   });
@@ -82,7 +82,7 @@ describe("the runner's own simulator", () => {
       }),
       ...CREATES_NEW,
     ]);
-    expect(await ownSimulator(SIMULATOR_NAME, await newRecord())).toBe("NEW");
+    expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", await newRecord())).toBe("NEW");
     expect(await calls()).toContainEqual([
       "xcrun",
       "simctl",
@@ -92,6 +92,31 @@ describe("the runner's own simulator", () => {
       "SimRuntime.iOS-18.10",
     ]);
     expect(touches(await calls(), SOMEONE_ELSES.udid)).toBe(false);
+  });
+
+  it("creates the chosen model, and says when this Xcode has none", async () => {
+    const withModels = {
+      ...runtime("18.10"),
+      supportedDeviceTypes: [{ name: "iPhone Air", identifier: "type.Air" }],
+    };
+    const calls = await fakeTools([
+      devicesReply(),
+      { call: ["xcrun", "simctl", "list", "runtimes"], stdout: JSON.stringify({ runtimes: [withModels] }) },
+      { call: ["xcrun", "--sdk"], stdout: "18.5\n" },
+      { call: ["xcrun", "simctl", "create"], stdout: "NEW\n" },
+    ]);
+    expect(await ownSimulator("Codual Test iPhone Air", "iPhone Air", await newRecord())).toBe("NEW");
+    expect(await calls()).toContainEqual([
+      "xcrun",
+      "simctl",
+      "create",
+      "Codual Test iPhone Air",
+      "type.Air",
+      "SimRuntime.iOS-18.10",
+    ]);
+    await expect(ownSimulator("Codual Test iPhone 99", "iPhone 99", await newRecord())).rejects.toThrow(
+      "The iOS 18.10 simulator has no iPhone 99.",
+    );
   });
 
   it("shuts down its own simulator when booted, even after it was renamed, and touches no other", async () => {
