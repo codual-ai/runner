@@ -1,17 +1,18 @@
 import type { Device } from "../device.js";
-import type { Owner } from "../owner.js";
+import { DEFAULT_MODEL, type Owner } from "../owner.js";
 import * as simctl from "./simctl.js";
 
 /** The runner's own simulator as a device, created the first time; screen captures pass through `cacheDir`. */
 export async function ownSimulatorDevice(
   {
     simulatorName: name,
+    model,
     cacheDir,
     simulatorRecord,
-  }: Pick<Owner, "simulatorName" | "cacheDir" | "simulatorRecord">,
+  }: Pick<Owner, "simulatorName" | "model" | "cacheDir" | "simulatorRecord">,
   signal?: AbortSignal,
 ): Promise<Device> {
-  const udid = await simctl.ownSimulator(name, simulatorRecord, signal);
+  const udid = await simctl.ownSimulator(name, model ?? DEFAULT_MODEL, simulatorRecord, signal);
   return {
     id: udid,
     boot: (signal) => simctl.boot(udid, signal),

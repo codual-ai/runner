@@ -7,6 +7,10 @@ It creates and uses its own simulator, named after your tool (`Codual <name> iPh
 or shuts down any other. One run at a time holds it; a second run fails with a plain message until the first is
 done.
 
+It runs on an iPhone 16 unless you choose another model: `createRunner({ name, model: "iPhone 17 Pro" })` uses a
+simulator of its own named `Codual <name> iPhone 17 Pro`. Each model keeps its own app data; they share your
+tool's builds, and one run at a time.
+
 ## Install
 
 ```sh
