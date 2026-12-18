@@ -4,6 +4,18 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.10.0 - 2026-12-18
+
+### Added
+
+- Live input on a running app: `doubleTap`, `longPress`, `drag`, `pinch` and `rotate` on the screen, `pressKey` for
+  keyboard keys such as Return, `pressHome`, and `enterText`, which types text as a person would, or pastes what a
+  keyboard can't type. They're sent live, without waiting for the app, through a small input program Runner builds
+  with Xcode's Swift compiler the first time it's needed, once per version. Two-finger gestures need Xcode 27 or
+  later.
+- The `Platform` type has a new `startInput` method, and the `DeviceInput`, `Gestures`, `KeyName`, `PressPhase`,
+  `ScreenFraction` and `TouchPhase` types are exported.
+
 ## 0.9.0 - 2026-12-18
 
 ### Added
