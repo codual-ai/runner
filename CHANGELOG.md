@@ -4,6 +4,20 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.9.0 - 2026-12-18
+
+### Added
+
+- `restart()` on a running app quits it and launches it again, without building or installing, so it starts over
+  as a fresh launch. A `launch` function is called again for fresh options.
+- `waitUntilSettled()` on a running app returns once the screen stops changing, such as after a tap opens a screen,
+  and gives up after 5 seconds.
+
+### Changed
+
+- When several elements share a name, `findElement` and `tapElement` take the only one a person can tap, such as a
+  button beside a heading of the same name, instead of refusing. Text inside a button or cell counts as part of it.
+
 ## 0.8.0 - 2026-12-13
 
 ### Added
