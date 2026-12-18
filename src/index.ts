@@ -8,6 +8,8 @@ export {
   type Simulator,
 } from "./create-runner.js";
 export type { Device, LaunchOptions } from "./device.js";
+export type { DeviceInput, PressPhase, ScreenFraction, TouchPhase } from "./device-input.js";
+export type { Gestures, KeyName } from "./gestures.js";
 export type { IosApp } from "./ios/find-app.js";
 export type { Owner } from "./owner.js";
 export type { Platform } from "./platform.js";

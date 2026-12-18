@@ -1,5 +1,6 @@
 import type { AppBuilder } from "./app-builder.js";
 import type { Device } from "./device.js";
+import type { DeviceInput } from "./device-input.js";
 import type { Owner } from "./owner.js";
 import type { PreparedDriver } from "./screen-driver.js";
 
@@ -10,4 +11,6 @@ export interface Platform<App> {
   ownDevice(owner: Owner, signal?: AbortSignal): Promise<Device>;
   /** Builds the screen driver into the owner's cache, so it can build beside the app. */
   prepareDriver(owner: Owner, signal?: AbortSignal): Promise<PreparedDriver>;
+  /** Starts sending fingers, keys and buttons to `device`, building what that needs into the owner's cache. */
+  startInput(owner: Owner, device: Device, signal?: AbortSignal): Promise<DeviceInput>;
 }
