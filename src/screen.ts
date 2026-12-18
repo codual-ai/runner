@@ -33,21 +33,49 @@ export interface Point {
   y: number;
 }
 
+/** Roles a person taps to do something, rather than read. */
+const TAPPABLE_ROLES: ReadonlySet<string> = new Set([
+  "button",
+  "cell",
+  "link",
+  "searchField",
+  "secureTextField",
+  "segmentedControl",
+  "switch",
+  "textField",
+  "textView",
+  "toggle",
+]);
+
 /**
- * The one element whose id, label or name is `target`; refuses none or several. A match inside another, such as a
- * button's own text, counts as that one.
+ * The one element whose id, label or name is `target`. A match inside another, such as a button's own text, counts
+ * as that one. Of several, it takes the only one a person can tap, such as a button beside a heading of the same
+ * name; text inside a cell or button, or a group holding one, counts as tappable. Refuses none, or several it can't
+ * choose between.
  */
 export function findElement(elements: readonly ScreenElement[], target: string): ScreenElement {
   const isMatch = (element: ScreenElement) =>
     element.id === target || element.label === target || elementName(element) === target;
-  const outermost = (list: readonly ScreenElement[]): ScreenElement[] =>
-    list.flatMap((element) => (isMatch(element) ? [element] : outermost(element.children)));
-  const matches = outermost(elements);
-  const [only, ...others] = matches;
-  if (only === undefined) throw new Error(`Nothing on screen has the id or label "${target}".`);
-  if (others.length > 0)
+  const matchesIn = (list: readonly ScreenElement[], isInsideTappable: boolean): Match[] =>
+    list.flatMap((element) => {
+      const isTappable = isInsideTappable || TAPPABLE_ROLES.has(element.role);
+      if (!isMatch(element)) return matchesIn(element.children, isTappable);
+      const holdsTappable = allElements(element.children).some((child) => TAPPABLE_ROLES.has(child.role));
+      return [{ element, isTappable: isTappable || holdsTappable }];
+    });
+  const matches = matchesIn(elements, false);
+  if (matches.length === 0) throw new Error(`Nothing on screen has the id or label "${target}".`);
+  const candidates = matches.length === 1 ? matches : matches.filter((match) => match.isTappable);
+  const [only, ...others] = candidates;
+  if (only === undefined || others.length > 0)
     throw new Error(`${matches.length} elements have the id or label "${target}"; tap by position.`);
-  return only;
+  return only.element;
+}
+
+/** An element matching a name, and whether a person can tap it, something around it or something in it. */
+interface Match {
+  element: ScreenElement;
+  isTappable: boolean;
 }
 
 /**
