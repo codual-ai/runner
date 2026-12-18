@@ -35,6 +35,30 @@ describe("the screen", () => {
     );
   });
 
+  it("omits UIKit scroll bars reported as other without hiding ordinary other elements", () => {
+    const frame: Node["frame"] = [360, 113, 30, 684];
+    const screen = node(
+      2,
+      "List",
+      [0, 0, 393, 852],
+      [
+        { ...node(1, "Vertical scroll bar, 1 page", frame), value: "0%" },
+        node(1, "Horizontal scroll bar, 2 pages", frame),
+        node(1, "Vertical scroll bar settings", frame),
+        node(48, "Horizontal scroll bar, 2 pages", frame),
+      ],
+    );
+    const elements = compactScreen(screen);
+    expect(formatScreen(elements)).toBe(
+      [
+        'application "List" at 0,0 393x852',
+        '  other "Vertical scroll bar settings" at 360,113 30x684',
+        '  text "Horizontal scroll bar, 2 pages" at 360,113 30x684',
+      ].join("\n"),
+    );
+    expect(() => findElement(elements, "Vertical scroll bar, 1 page")).toThrow(/Nothing on screen/);
+  });
+
   it("finds the center of the one element with an id or label", () => {
     expect(centerOf(findElement(compactScreen(SCREEN), "skip"))).toEqual({ x: 352.5, y: 82.5 });
     expect(centerOf(findElement(compactScreen(SCREEN), "Today"))).toEqual({ x: 162, y: 146 });

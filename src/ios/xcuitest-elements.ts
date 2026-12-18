@@ -25,12 +25,14 @@ const ROLES: Readonly<Record<number, string>> = {
 const WRAPPERS: ReadonlySet<string> = new Set(["other", "group", "window", "application"]);
 const HIDDEN: ReadonlySet<string> = new Set(["scrollBar"]);
 const PASSWORD_ROLE = "secureTextField";
+const UIKIT_SCROLL_BAR_LABEL = /^(?:Vertical|Horizontal) scroll bar, \d+ pages?$/;
 
 /** The screen without unnamed wrappers, scroll bars and zero-size elements, so it reads short. */
 export function compactScreen(root: HelperElement): ScreenElement[] {
   const role = ROLES[root.type] ?? "element";
   const [x, y, width, height] = root.frame;
   if (HIDDEN.has(role) || width === 0 || height === 0) return [];
+  if (role === "other" && UIKIT_SCROLL_BAR_LABEL.test(root.label)) return [];
   const children = root.children.flatMap(compactScreen);
   const value = root.value ?? "";
   if (WRAPPERS.has(role) && root.label === "" && root.identifier === "" && value === "") return children;
