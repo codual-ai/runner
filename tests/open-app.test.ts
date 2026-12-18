@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { lockSimulator } from "../src/lock.js";
 import { openDevice } from "../src/open-device.js";
 import { openApp } from "../src/running-app.js";
+import { fakeInput } from "./helpers/fake-input.js";
 import { fakePlatform } from "./helpers/fake-platform.js";
 import { testOwner } from "./helpers/fake-tools.js";
 
@@ -170,6 +171,73 @@ describe("opening an app on any platform", () => {
     const before = calls.length;
     await expect(running.restart()).rejects.toThrow("The app is closed.");
     expect(calls.slice(before)).not.toContain("launch");
+  });
+
+  it("starts the input the first time a gesture needs it, once, and stops it on close", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform();
+    const running = await openApp(owner, platform, "/habits");
+    expect(calls).not.toContain("startInput");
+    await running.doubleTap({ x: 200, y: 400 });
+    await running.pressHome();
+    expect(calls.filter((call) => call === "startInput")).toEqual(["startInput"]);
+    expect(calls).toContain("touch down 0.5 0.5");
+    await running.close();
+    expect(calls).toContain("stopInput");
+    await expect(running.pressHome()).rejects.toThrow("The app is closed.");
+  });
+
+  it("tries the input again after it failed to start", async () => {
+    const owner = await testOwner();
+    let hasFailed = false;
+    const { platform, calls } = fakePlatform({
+      startInput: async () => {
+        if (hasFailed) return;
+        hasFailed = true;
+        throw new Error("No Swift compiler");
+      },
+    });
+    const running = await openApp(owner, platform, "/habits");
+    await expect(running.pressHome()).rejects.toThrow("No Swift compiler");
+    await running.pressHome();
+    expect(calls).toContain("home");
+    await running.close();
+  });
+
+  it("starts the input again once it has ended", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const sent: string[] = [];
+    const started: { isRunning: boolean }[] = [];
+    const ending: typeof platform = {
+      ...platform,
+      startInput: async () => {
+        const state = { isRunning: true };
+        started.push(state);
+        return { ...fakeInput(sent), isRunning: () => state.isRunning };
+      },
+    };
+    const running = await openApp(owner, ending, "/habits");
+    await running.pressHome();
+    started[0]!.isRunning = false;
+    await running.pressHome();
+    expect(started.length).toBe(2);
+    expect(sent).toEqual(["home", "home"]);
+    await running.close();
+  });
+
+  it("cancels an input still starting when closed, rather than waiting for it", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const slow: typeof platform = {
+      ...platform,
+      startInput: (_owner, _device, signal) =>
+        new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))),
+    };
+    const running = await openApp(owner, slow, "/habits");
+    const pressing = expect(running.pressHome()).rejects.toThrow();
+    await running.close();
+    await pressing;
   });
 
   it("frees the device when it can't be got", async () => {

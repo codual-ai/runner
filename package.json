@@ -20,6 +20,8 @@
     "dist",
     "helper/CodualRunnerHelper/*.swift",
     "helper/CodualRunnerHelper.xcodeproj/project.pbxproj",
+    "input/*.swift",
+    "input/cli/*.swift",
     "LICENSE",
     "NOTICE"
   ],

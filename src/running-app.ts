@@ -1,5 +1,7 @@
 import type { BuiltApp, FindOptions } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
+import type { DeviceInput } from "./device-input.js";
+import { type Gestures, gesturesOn } from "./gestures.js";
 import { claimDevice, writeSettledScreenshot } from "./open-device.js";
 import type { Owner } from "./owner.js";
 import type { Platform } from "./platform.js";
@@ -8,7 +10,7 @@ import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } f
 import { settledCapture } from "./settle.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
-export interface RunningApp<App> extends Omit<Helper, "stop"> {
+export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   app: App;
   /** The app's id on the device, such as its bundle id. */
   appId: string;
@@ -34,7 +36,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop"> {
    * changing. Fails once closed.
    */
   waitUntilSettled(signal?: AbortSignal): Promise<void>;
-  /** Stops the helper, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
+  /** Stops the helper and the input, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
   close(): Promise<void>;
 }
 
@@ -64,6 +66,9 @@ export async function openApp<App>(
     }
   };
   let driver: ScreenDriver | undefined;
+  let input: Promise<DeviceInput> | undefined;
+  // Aborted on close, so an input still building or starting stops rather than holding the close up.
+  const opened = new AbortController();
   let isClosed = false;
   /** Fails once closed, since the simulator may then belong to another run. */
   const whileOpen = () => {
@@ -71,8 +76,15 @@ export async function openApp<App>(
   };
   const close = runOnce(async () => {
     isClosed = true;
+    opened.abort();
     try {
-      await driver?.stop();
+      await stopBoth(
+        driver?.stop(),
+        input?.then(
+          (started) => started.stop(),
+          () => undefined,
+        ),
+      );
     } finally {
       await shutDownAndRelease();
     }
@@ -95,6 +107,22 @@ export async function openApp<App>(
     const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
     driver = await prepared.start(device, built.appId, signal);
     const started = withTapElement(driver);
+    /**
+     * The device's input, started the first time a gesture needs it; one that failed to start, or has since ended, is
+     * started again.
+     */
+    const deviceInput = async () => {
+      whileOpen();
+      const current = input;
+      if (current !== undefined && !(await current.catch(() => undefined))?.isRunning()) {
+        if (input === current) input = undefined;
+      }
+      input ??= platform.startInput(owner, device, opened.signal).catch((error: unknown) => {
+        input = undefined;
+        throw error;
+      });
+      return input;
+    };
     return {
       app,
       appId: built.appId,
@@ -115,6 +143,7 @@ export async function openApp<App>(
       tapElement: started.tapElement,
       swipe: started.swipe,
       typeText: started.typeText,
+      ...gesturesOn(deviceInput),
       close,
     };
   } catch (error) {
@@ -122,6 +151,13 @@ export async function openApp<App>(
     await close().catch(() => undefined);
     throw error;
   }
+}
+
+/** Waits for both stops, then throws the first failure, so nothing is let go while the other is still stopping. */
+async function stopBoth(first: Promise<void> | undefined, second: Promise<void> | undefined): Promise<void> {
+  const results = await Promise.allSettled([first, second]);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed !== undefined) throw failed.reason;
 }
 
 /** Both builds, settled before either failure is thrown, so no build is still writing once the lock is let go. */

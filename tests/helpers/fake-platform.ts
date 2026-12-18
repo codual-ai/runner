@@ -2,6 +2,7 @@ import type { BuiltApp } from "../../src/app-builder.js";
 import type { Device, LaunchOptions } from "../../src/device.js";
 import type { Platform } from "../../src/platform.js";
 import type { ScreenDriver } from "../../src/screen-driver.js";
+import { fakeInput } from "./fake-input.js";
 
 export interface FakeApp {
   folder: string;
@@ -9,7 +10,7 @@ export interface FakeApp {
 
 /** Steps a test makes fail or wait; each call is recorded before its step runs. */
 export type FakeSteps = Partial<
-  Record<"build" | "prepareDriver" | "install" | "shutDown" | "stop", () => Promise<void>>
+  Record<"build" | "prepareDriver" | "install" | "shutDown" | "stop" | "startInput", () => Promise<void>>
 >;
 
 const BUILT: BuiltApp = { appPath: "/products/Habits.app", appId: "ai.habits", bundleId: "ai.habits" };
@@ -46,6 +47,7 @@ export function fakePlatform(steps: FakeSteps = {}) {
     captureScreen: async () => new Uint8Array(),
     shutDown: () => step("shutDown"),
   };
+  const input = fakeInput(calls, () => step("stopInput"));
   const platform: Platform<FakeApp> = {
     builder: () => ({
       find: async (folder) => ({ folder }),
@@ -58,6 +60,10 @@ export function fakePlatform(steps: FakeSteps = {}) {
     prepareDriver: async () => {
       await step("prepareDriver");
       return { start: async () => driver };
+    },
+    startInput: async () => {
+      await step("startInput");
+      return input;
     },
   };
   return { platform, calls, launches };
