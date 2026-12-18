@@ -21,6 +21,23 @@ describe("the screen", () => {
     }
   });
 
+  it("takes the only tappable one of several matches, and refuses when that leaves none or several", () => {
+    const element = (role: string): ScreenElement => ({
+      role,
+      label: "Search",
+      frame: [0, 0, 1, 1],
+      children: [],
+    });
+    const button = element("button");
+    expect(findElement([element("text"), button], "Search")).toBe(button);
+    expect(() => findElement([element("text"), element("text")], "Search")).toThrow(/2 elements/);
+    expect(() => findElement([button, element("cell")], "Search")).toThrow(/2 elements/);
+    const cell: ScreenElement = { role: "cell", frame: [0, 0, 1, 1], children: [element("text")] };
+    expect(() => findElement([cell, button], "Search")).toThrow(/2 elements/);
+    const group: ScreenElement = { role: "group", label: "Search", frame: [0, 0, 1, 1], children: [button] };
+    expect(() => findElement([group, element("button")], "Search")).toThrow(/2 elements/);
+  });
+
   it("names a control whose label joins its texts by its first text", () => {
     const button = (label: string, first: string): ScreenElement => ({
       role: "button",

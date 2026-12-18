@@ -5,6 +5,7 @@ import type { Owner } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
 import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } from "./screen-driver.js";
+import { settledCapture } from "./settle.js";
 
 /** The user's app, open on the tool's own simulator, with the UI-test helper ready. */
 export interface RunningApp<App> extends Omit<Helper, "stop"> {
@@ -22,6 +23,17 @@ export interface RunningApp<App> extends Omit<Helper, "stop"> {
   launchScreenshot: Uint8Array | undefined;
   /** Writes a PNG of the screen to `file`, once the screen has settled. */
   screenshot(file: string): Promise<void>;
+  /**
+   * Quits the app and launches it again, without building or installing, so it starts over as a fresh launch. A
+   * `launch` function is called again for fresh options. The helper carries on with the new launch. Fails once
+   * closed.
+   */
+  restart(signal?: AbortSignal): Promise<void>;
+  /**
+   * Returns once the screen stops changing, such as after a tap opens a screen; gives up after 5 s if it keeps
+   * changing. Fails once closed.
+   */
+  waitUntilSettled(signal?: AbortSignal): Promise<void>;
   /** Stops the helper, shuts the simulator down (keeping it) and frees it for the next run. Runs once. */
   close(): Promise<void>;
 }
@@ -52,7 +64,13 @@ export async function openApp<App>(
     }
   };
   let driver: ScreenDriver | undefined;
+  let isClosed = false;
+  /** Fails once closed, since the simulator may then belong to another run. */
+  const whileOpen = () => {
+    if (isClosed) throw new Error("The app is closed.");
+  };
   const close = runOnce(async () => {
+    isClosed = true;
     try {
       await driver?.stop();
     } finally {
@@ -66,8 +84,13 @@ export async function openApp<App>(
     );
     await device.boot(signal);
     await device.install(built, signal);
-    const options = typeof launchOptions === "function" ? await launchOptions(signal) : launchOptions;
-    await device.launch(built.appId, options, signal);
+    const launch = async (launchSignal?: AbortSignal) => {
+      whileOpen();
+      const options = typeof launchOptions === "function" ? await launchOptions(launchSignal) : launchOptions;
+      whileOpen();
+      await device.launch(built.appId, options, launchSignal);
+    };
+    await launch(signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
     driver = await prepared.start(device, built.appId, signal);
@@ -79,6 +102,14 @@ export async function openApp<App>(
       deviceId: device.id,
       launchScreenshot,
       screenshot: (file) => writeSettledScreenshot(device, file, signal),
+      restart: launch,
+      async waitUntilSettled(settleSignal) {
+        const capture = () => {
+          whileOpen();
+          return device.captureScreen(settleSignal);
+        };
+        await settledCapture(capture, settleSignal);
+      },
       describeScreen: started.describeScreen,
       tap: started.tap,
       tapElement: started.tapElement,

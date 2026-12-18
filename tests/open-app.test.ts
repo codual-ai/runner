@@ -105,6 +105,73 @@ describe("opening an app on any platform", () => {
     expect(launches).toEqual([fresh]);
   });
 
+  it("restarts the app with fresh launch options, without building or installing again", async () => {
+    const owner = await testOwner();
+    const { platform, calls, launches } = fakePlatform();
+    let count = 0;
+    const launch = async () => ({ environment: { LAUNCH: String(++count) } });
+    const running = await openApp(owner, platform, "/habits", { launch });
+    const before = calls.length;
+    await running.restart();
+    expect(calls.slice(before)).toEqual(["launch"]);
+    expect(launches).toEqual([{ environment: { LAUNCH: "1" } }, { environment: { LAUNCH: "2" } }]);
+    await running.close();
+  });
+
+  it("waits until the screen stops changing", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    let frames = [0];
+    const shown: number[] = [];
+    /** The next frame, keeping the last one on screen once the others are shown. */
+    const nextFrame = () => (frames.length > 1 ? frames.shift() : frames[0]) ?? 0;
+    const changing: typeof platform = {
+      ...platform,
+      ownDevice: async (...args) => ({
+        ...(await platform.ownDevice(...args)),
+        captureScreen: async () => {
+          const frame = nextFrame();
+          shown.push(frame);
+          return new Uint8Array([frame]);
+        },
+      }),
+    };
+    const running = await openApp(owner, changing, "/habits");
+    frames = [1, 2, 3, 3];
+    const before = shown.length;
+    await running.waitUntilSettled();
+    expect(shown.slice(before)).toEqual([1, 2, 3, 3]);
+    await running.close();
+  });
+
+  it("refuses to restart or wait once closed, since the device may belong to another run", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform();
+    const running = await openApp(owner, platform, "/habits");
+    await running.close();
+    const before = calls.length;
+    await expect(running.restart()).rejects.toThrow("The app is closed.");
+    await expect(running.waitUntilSettled()).rejects.toThrow("The app is closed.");
+    expect(calls.slice(before)).toEqual([]);
+  });
+
+  it("doesn't launch when closed while making the launch options", async () => {
+    const owner = await testOwner();
+    const { platform, calls } = fakePlatform();
+    let closeNow = async (): Promise<void> => undefined;
+    let isOpened = false;
+    const launch = async () => {
+      if (isOpened) await closeNow();
+      return {};
+    };
+    const running = await openApp(owner, platform, "/habits", { launch });
+    isOpened = true;
+    closeNow = running.close;
+    const before = calls.length;
+    await expect(running.restart()).rejects.toThrow("The app is closed.");
+    expect(calls.slice(before)).not.toContain("launch");
+  });
+
   it("frees the device when it can't be got", async () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();
