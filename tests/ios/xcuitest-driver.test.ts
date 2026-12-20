@@ -1,5 +1,7 @@
-import { readdir } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildHelper, startHelper } from "../../src/ios/xcuitest-driver.js";
 import { fakeTools, tempFolder } from "../helpers/fake-tools.js";
@@ -56,5 +58,18 @@ describe("the UI-test helper", () => {
     await helper.stop();
     const starts = (await calls()).filter((call) => call.includes("test-without-building"));
     expect(starts).toHaveLength(4);
+  });
+
+  it("is killed when its folder is gone, as it can't be asked to stop", async () => {
+    const cacheDir = await tempFolder();
+    const calls = await fakeTools([{ call: ["xcodebuild"], hangMs: 60_000 }]);
+    const helper = await startHelper({ cacheDir, testPlan: "plan", udid: "MINE", bundleId: "ai.habits" });
+    await vi.waitFor(async () => expect(await calls()).toHaveLength(1), 5_000);
+    for (const session of await readdir(cacheDir))
+      await rm(path.join(cacheDir, session), { recursive: true, force: true });
+    await helper.stop();
+    // pgrep exits with 1 when no process has the folder in its command.
+    const search = () => promisify(execFile)("pgrep", ["-f", cacheDir]);
+    await vi.waitFor(() => expect(search()).rejects.toMatchObject({ code: 1 }), 5_000);
   });
 });
