@@ -4,6 +4,12 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- Reading the screen and tapping keep working in an app that's been left open for more than 10 minutes.
+
 ## 0.10.0 - 2026-12-18
 
 ### Added

@@ -166,8 +166,12 @@ async function openSession(options: HelperOptions, signal: AbortSignal | undefin
     channel,
     async close() {
       if (runner.pid !== undefined && runner.exitCode === null) {
-        await channel.post({ command: "stop" });
-        await waitForExit(runner, STOP_TIMEOUT_MS);
+        // Without its folder the helper can't be asked to stop, so it's killed.
+        const isAsked = await channel.post({ command: "stop" }).then(
+          () => true,
+          () => false,
+        );
+        await waitForExit(runner, isAsked ? STOP_TIMEOUT_MS : 0);
       }
       await rm(folder, { recursive: true, force: true });
     },

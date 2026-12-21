@@ -36,15 +36,12 @@ private struct Response: Encodable {
   let screen: Element?
 }
 
-// A backstop for a runner whose parent is somehow still alive but no longer asking.
-private let idleLimit: TimeInterval = 600
-
 private func isRunning(_ pid: pid_t) -> Bool {
   kill(pid, 0) == 0 || errno == EPERM
 }
 
-/// Serves the runner's requests against the app under exploration until it asks to stop, the process that started
-/// it is gone, or it has been idle too long.
+/// Serves the runner's requests against the app under exploration until it asks to stop or the process that started it
+/// is gone. Between requests it waits for as long as it takes: a tool can leave its app open for hours.
 final class CodualRunnerHelper: XCTestCase {
   func testServe() throws {
     let environment = ProcessInfo.processInfo.environment
@@ -52,8 +49,7 @@ final class CodualRunnerHelper: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: try XCTUnwrap(environment["CODUAL_RUNNER_BUNDLE_ID"]))
     let parent = try XCTUnwrap(pid_t(environment["CODUAL_RUNNER_PARENT_PID"] ?? ""))
     var lastId = -1
-    var lastRequestAt = Date()
-    while isRunning(parent) && Date().timeIntervalSince(lastRequestAt) < idleLimit {
+    while isRunning(parent) {
       guard
         let data = try? Data(contentsOf: folder.appendingPathComponent("request.json")),
         let request = try? JSONDecoder().decode(Request.self, from: data),
@@ -63,7 +59,6 @@ final class CodualRunnerHelper: XCTestCase {
         continue
       }
       lastId = request.id
-      lastRequestAt = Date()
       if request.command == "stop" { return }
       let response = answer(request, app)
       let scratch = folder.appendingPathComponent("response.tmp")
