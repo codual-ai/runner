@@ -21,7 +21,7 @@ const listReply = (key: "project" | "workspace", schemes: string[]) => ({
   stdout: JSON.stringify({ [key]: { name: "Habits", schemes } }),
 });
 
-type Settings = { WRAPPER_EXTENSION: string; SUPPORTED_PLATFORMS: string };
+type Settings = { WRAPPER_EXTENSION: string; SUPPORTED_PLATFORMS: string; TARGETED_DEVICE_FAMILY?: string };
 const PHONE_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "iphoneos iphonesimulator" };
 const DESKTOP_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "macosx" };
 const WATCH_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "watchos watchsimulator" };
@@ -79,6 +79,19 @@ describe("findApp", () => {
     expect((await findApp(folder)).scheme).toBe("Habits-Phone");
     const checked = (await calls()).filter((call) => call[1] === "-showBuildSettings").map((call) => call[4]);
     expect(checked).toEqual(["Habits", "Habits Share Extension", "Habits-Phone", "HabitsKit"]);
+  });
+
+  it("passes over a scheme that builds two apps, or an app only for tablets", async () => {
+    const tabletApp = { ...PHONE_APP, TARGETED_DEVICE_FAMILY: "2" };
+    for (const usual of [[PHONE_APP, PHONE_APP], [tabletApp]]) {
+      const folder = await appFolder("Habits.xcodeproj");
+      await fakeTools([
+        listReply("project", ["Habits", "Habits-Phone"]),
+        settingsReply("Habits", ...usual),
+        settingsReply("Habits-Phone", { ...PHONE_APP, TARGETED_DEVICE_FAMILY: "1,2" }),
+      ]);
+      expect((await findApp(folder)).scheme).toBe("Habits-Phone");
+    }
   });
 
   it("counts a scheme that builds its frameworks before its app", async () => {

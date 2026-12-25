@@ -12,6 +12,7 @@ export type SimulatorCheck = (scheme: string) => Promise<boolean>;
 
 const SETTINGS_TIMEOUT_MS = 120_000;
 const SIMULATOR_PLATFORM = "iphonesimulator";
+const PHONE_FAMILY = "1";
 // An app, or an extension that runs inside one; frameworks and libraries a scheme builds first don't count.
 const RUNNABLE_WRAPPERS = ["app", "appex"];
 
@@ -20,6 +21,7 @@ const settingsSchema = z.array(
     buildSettings: z.object({
       WRAPPER_EXTENSION: z.string().optional(),
       SUPPORTED_PLATFORMS: z.string().optional(),
+      TARGETED_DEVICE_FAMILY: z.string().optional(),
     }),
   }),
 );
@@ -58,8 +60,8 @@ async function filterInOrder(schemes: readonly string[], check: SimulatorCheck):
 }
 
 /**
- * Checks a scheme by its build settings: the first app or app extension it builds is the one it's for, and must be
- * an app that supports the simulator. An extension's scheme lists its host app after it, so it isn't the app's.
+ * Checks a scheme by its build settings: it builds one app, and the first app or app extension it builds, the one
+ * it's for, is that app, made for phones and the simulator. An extension's scheme lists its host app after it.
  */
 export function simulatorCheck(
   { kind, path }: SchemeContainer,
@@ -80,11 +82,16 @@ export function simulatorCheck(
     const text = await runTool("xcodebuild", args, SETTINGS_TIMEOUT_MS, signal, environment);
     const targets = settingsSchema.parse(JSON.parse(text)).map((target) => target.buildSettings);
     const main = targets.find((settings) => RUNNABLE_WRAPPERS.includes(settings.WRAPPER_EXTENSION ?? ""));
-    return main !== undefined && isSimulatorApp(main);
+    const apps = targets.filter(isApp);
+    return main !== undefined && apps.length === 1 && isApp(main) && runsOnPhoneSimulator(main);
   };
 }
 
-function isSimulatorApp(settings: TargetSettings): boolean {
+const isApp = (settings: TargetSettings) => settings.WRAPPER_EXTENSION === "app";
+
+/** Supports the simulator, and phones unless it names no device family. */
+function runsOnPhoneSimulator(settings: TargetSettings): boolean {
   const platforms = settings.SUPPORTED_PLATFORMS?.split(" ") ?? [];
-  return settings.WRAPPER_EXTENSION === "app" && platforms.includes(SIMULATOR_PLATFORM);
+  const families = settings.TARGETED_DEVICE_FAMILY?.split(",") ?? [PHONE_FAMILY];
+  return platforms.includes(SIMULATOR_PLATFORM) && families.includes(PHONE_FAMILY);
 }
