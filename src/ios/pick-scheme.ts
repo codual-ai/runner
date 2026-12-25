@@ -12,6 +12,8 @@ export type SimulatorCheck = (scheme: string) => Promise<boolean>;
 
 const SETTINGS_TIMEOUT_MS = 120_000;
 const SIMULATOR_PLATFORM = "iphonesimulator";
+// An app, or an extension that runs inside one; frameworks and libraries a scheme builds first don't count.
+const RUNNABLE_WRAPPERS = ["app", "appex"];
 
 const settingsSchema = z.array(
   z.object({
@@ -21,11 +23,12 @@ const settingsSchema = z.array(
     }),
   }),
 );
+type TargetSettings = z.infer<typeof settingsSchema>[number]["buildSettings"];
 
 /**
- * The scheme to build: the first candidate that builds an app for the phone simulator, checked one at a time so the
- * usual case reads one scheme's settings. The candidates are the only scheme, or else the one named like the project
- * and then the others whose names start with the project's, such as a phone app's scheme beside a desktop app's.
+ * The scheme to build: one that builds an app for the phone simulator. The only scheme, or else the one named like
+ * the project, is checked first, so the usual case reads one scheme's settings. Failing that, the schemes whose names
+ * start with the project's are checked, such as a phone app's scheme beside a desktop app's; exactly one must qualify.
  */
 export async function pickScheme(
   schemes: readonly string[],
@@ -33,29 +36,30 @@ export async function pickScheme(
   buildsSimulatorApp: SimulatorCheck,
 ): Promise<string> {
   if (schemes.length === 0) throw new Error("The app has no scheme. Open it in Xcode once to create one.");
-  const candidates = candidatesFor(schemes, projectName);
-  if (candidates.length === 0)
+  const usual = schemes.length === 1 ? schemes[0] : schemes.find((scheme) => scheme === projectName);
+  const namedAfterProject = schemes.filter((scheme) => scheme !== usual && scheme.startsWith(projectName));
+  if (usual === undefined && namedAfterProject.length === 0)
     throw new Error(`Couldn't tell which scheme builds the app: ${schemes.join(", ")}.`);
-  for (const scheme of candidates) if (await buildsSimulatorApp(scheme)) return scheme;
-  throw new Error(
-    `No scheme builds an app that runs on the iOS Simulator; checked ${candidates.join(", ")}. ` +
-      "Add a scheme that builds your phone app.",
-  );
+  if (usual !== undefined && (await buildsSimulatorApp(usual))) return usual;
+  const qualifying = await filterInOrder(namedAfterProject, buildsSimulatorApp);
+  const [picked, ...alsoQualifying] = qualifying;
+  if (picked !== undefined && alsoQualifying.length === 0) return picked;
+  if (picked !== undefined)
+    throw new Error(`Couldn't tell which scheme builds the phone app: ${qualifying.join(", ")}.`);
+  const checked = usual === undefined ? namedAfterProject : [usual, ...namedAfterProject];
+  throw new Error(`Found no scheme that builds an app for the iOS Simulator; checked ${checked.join(", ")}.`);
 }
 
-/** The schemes worth checking, most likely first. */
-function candidatesFor(schemes: readonly string[], projectName: string): string[] {
-  if (schemes.length === 1) return [...schemes];
-  const namedLikeProject = schemes.filter((scheme) => scheme === projectName);
-  const startingLikeProject = schemes.filter(
-    (scheme) => scheme !== projectName && scheme.startsWith(projectName),
-  );
-  return [...namedLikeProject, ...startingLikeProject];
+/** The schemes that pass `check`, checked one after another rather than all at once. */
+async function filterInOrder(schemes: readonly string[], check: SimulatorCheck): Promise<string[]> {
+  const passing: string[] = [];
+  for (const scheme of schemes) if (await check(scheme)) passing.push(scheme);
+  return passing;
 }
 
 /**
- * Checks a scheme by its build settings. The first target a scheme builds is the one it's for: an extension's scheme
- * lists its host app after it, so it doesn't count as the app's.
+ * Checks a scheme by its build settings: the first app or app extension it builds is the one it's for, and must be
+ * an app that supports the simulator. An extension's scheme lists its host app after it, so it isn't the app's.
  */
 export function simulatorCheck(
   { kind, path }: SchemeContainer,
@@ -74,12 +78,13 @@ export function simulatorCheck(
       "Debug",
     ];
     const text = await runTool("xcodebuild", args, SETTINGS_TIMEOUT_MS, signal, environment);
-    const [main] = settingsSchema.parse(JSON.parse(text));
-    return main !== undefined && isSimulatorApp(main.buildSettings);
+    const targets = settingsSchema.parse(JSON.parse(text)).map((target) => target.buildSettings);
+    const main = targets.find((settings) => RUNNABLE_WRAPPERS.includes(settings.WRAPPER_EXTENSION ?? ""));
+    return main !== undefined && isSimulatorApp(main);
   };
 }
 
-function isSimulatorApp(settings: z.infer<typeof settingsSchema>[number]["buildSettings"]): boolean {
+function isSimulatorApp(settings: TargetSettings): boolean {
   const platforms = settings.SUPPORTED_PLATFORMS?.split(" ") ?? [];
   return settings.WRAPPER_EXTENSION === "app" && platforms.includes(SIMULATOR_PLATFORM);
 }

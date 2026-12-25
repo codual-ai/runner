@@ -25,6 +25,10 @@ type Settings = { WRAPPER_EXTENSION: string; SUPPORTED_PLATFORMS: string };
 const PHONE_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "iphoneos iphonesimulator" };
 const DESKTOP_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "macosx" };
 const WATCH_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "watchos watchsimulator" };
+const FRAMEWORK: Settings = {
+  WRAPPER_EXTENSION: "framework",
+  SUPPORTED_PLATFORMS: "iphoneos iphonesimulator",
+};
 const PHONE_EXTENSION: Settings = {
   WRAPPER_EXTENSION: "appex",
   SUPPORTED_PLATFORMS: "iphoneos iphonesimulator",
@@ -70,10 +74,20 @@ describe("findApp", () => {
       settingsReply("Habits", DESKTOP_APP),
       settingsReply("Habits Share Extension", PHONE_EXTENSION, PHONE_APP),
       settingsReply("Habits-Phone", PHONE_APP),
+      settingsReply("HabitsKit", FRAMEWORK),
     ]);
     expect((await findApp(folder)).scheme).toBe("Habits-Phone");
     const checked = (await calls()).filter((call) => call[1] === "-showBuildSettings").map((call) => call[4]);
-    expect(checked).toEqual(["Habits", "Habits Share Extension", "Habits-Phone"]);
+    expect(checked).toEqual(["Habits", "Habits Share Extension", "Habits-Phone", "HabitsKit"]);
+  });
+
+  it("counts a scheme that builds its frameworks before its app", async () => {
+    const folder = await appFolder("Habits.xcodeproj");
+    await fakeTools([
+      listReply("project", ["Habits", "HabitsKit"]),
+      settingsReply("Habits", FRAMEWORK, PHONE_APP),
+    ]);
+    expect((await findApp(folder)).scheme).toBe("Habits");
   });
 
   it("passes over a watch app's scheme", async () => {
@@ -90,7 +104,7 @@ describe("findApp", () => {
     const folder = await appFolder("Habits.xcodeproj");
     await fakeTools([listReply("project", ["Habits"]), settingsReply("Habits", DESKTOP_APP)]);
     await expect(findApp(folder)).rejects.toThrow(
-      "No scheme builds an app that runs on the iOS Simulator; checked Habits.",
+      "Found no scheme that builds an app for the iOS Simulator; checked Habits.",
     );
   });
 
@@ -208,7 +222,25 @@ describe("pickScheme", () => {
     const { check, checked } = fakeCheck("Habits-Phone");
     const schemes = ["HabitsKit", "Habits", "Habits Watch App", "Habits-Phone", "Habits-Phone Tests", "Pods"];
     expect(await pickScheme(schemes, "Habits", check)).toBe("Habits-Phone");
-    expect(checked).toEqual(["Habits", "HabitsKit", "Habits Watch App", "Habits-Phone"]);
+    expect(checked).toEqual([
+      "Habits",
+      "HabitsKit",
+      "Habits Watch App",
+      "Habits-Phone",
+      "Habits-Phone Tests",
+    ]);
+  });
+
+  it("refuses to guess between two phone apps' schemes named after the project, in either order", async () => {
+    for (const schemes of [
+      ["Habits", "Habits-Staging", "Habits-Production"],
+      ["Habits-Production", "Habits-Staging", "Habits"],
+    ])
+      await expect(
+        pickScheme(schemes, "Habits", fakeCheck("Habits-Staging", "Habits-Production").check),
+      ).rejects.toThrow(
+        /Couldn't tell which scheme builds the phone app: Habits-(Staging|Production), Habits-(Staging|Production)\./,
+      );
   });
 
   it("refuses to guess between schemes that aren't named like the project", async () => {
@@ -224,7 +256,7 @@ describe("pickScheme", () => {
     await expect(
       pickScheme(["Habits", "Habits Share Extension", "Kit"], "Habits", fakeCheck().check),
     ).rejects.toThrow(
-      "No scheme builds an app that runs on the iOS Simulator; checked Habits, Habits Share Extension.",
+      "Found no scheme that builds an app for the iOS Simulator; checked Habits, Habits Share Extension.",
     );
   });
 });
