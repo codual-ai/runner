@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { startInputProgram, touchLine } from "../src/ios/input-program.js";
 import { tempFolder } from "./helpers/fake-tools.js";
+import { HOUR_MS, sleepForAnHour } from "./helpers/sleep.js";
 
 /**
  * A stand-in for the input program: says `ready`, then answers each line with "ok", or with an error for a line
@@ -93,7 +94,7 @@ describe("the input program", () => {
   });
 
   it("stops the program when a request goes unanswered", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval", "performance"] });
     try {
       const { program } = await fakeProgram({ hangsOn: "home" });
       const input = await startInputProgram(program, "SIM");
@@ -104,6 +105,29 @@ describe("the input program", () => {
       expect(input.isRunning()).toBe(false);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("doesn't count the time the computer slept toward a request's time limit", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval"] });
+    try {
+      const { program } = await fakeProgram({ hangsOn: "home" });
+      const input = await startInputProgram(program, "SIM");
+      const pressing = input.pressHome();
+      const outcome = pressing.then(
+        () => "answered",
+        (error: unknown) => String(error),
+      );
+      sleepForAnHour();
+      // On waking, Node fires every timer that came due while the computer slept.
+      await vi.advanceTimersByTimeAsync(HOUR_MS);
+      expect(input.isRunning()).toBe(true);
+      vi.useRealTimers();
+      await input.stop();
+      expect(await outcome).toContain("The input program stopped.");
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
     }
   });
 });

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { settledCapture } from "../src/settle.js";
+import { sleepForAnHour } from "./helpers/sleep.js";
 
 const frame = (value: number) => new Uint8Array([value]);
 /** Captures that show each value in turn, then keep showing the last. */
@@ -10,6 +11,10 @@ function capturesOf(values: number[]) {
     return frame(next!);
   };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("settledCapture", () => {
   it("waits for two captures in a row to match", async () => {
@@ -25,5 +30,16 @@ describe("settledCapture", () => {
     };
     const settled = await settledCapture(capture, undefined, { intervalMs: 5, limitMs: 30 });
     expect(settled).toEqual(frame(count));
+  });
+
+  it("keeps waiting for the screen to settle after the computer sleeps", async () => {
+    const values = capturesOf([1, 2, 3, 3]);
+    let count = 0;
+    const capture = async () => {
+      count += 1;
+      if (count === 2) sleepForAnHour();
+      return values();
+    };
+    expect(await settledCapture(capture, undefined, { intervalMs: 0, limitMs: 5_000 })).toEqual(frame(3));
   });
 });

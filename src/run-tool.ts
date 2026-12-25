@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { setAwakeTimeout } from "./clock.js";
 import { supervised } from "./supervisor.js";
 
 const execFileAsync = promisify(execFile);
@@ -26,7 +27,7 @@ export async function runTool(
   // SIGTERM reaches the supervisor, which stops the tool's whole process group; the result waits until it has.
   const stop = () => running.child.kill("SIGTERM");
   let hasTimedOut = false;
-  const timer = setTimeout(() => {
+  const cancelTimeout = setAwakeTimeout(() => {
     hasTimedOut = true;
     stop();
   }, timeoutMs);
@@ -35,7 +36,7 @@ export async function runTool(
     ({ stdout }) => ({ ok: true as const, stdout }),
     (error: unknown) => ({ ok: false as const, error }),
   );
-  clearTimeout(timer);
+  cancelTimeout();
   signal?.removeEventListener("abort", stop);
   signal?.throwIfAborted();
   const command = `${tool} ${args.slice(0, 2).join(" ")}`;

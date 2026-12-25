@@ -4,6 +4,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { deadline } from "../clock.js";
 import { helperEnvironment } from "../environment.js";
 import { runTool } from "../run-tool.js";
 import type { PreparedDriver, ScreenDriver } from "../screen-driver.js";
@@ -264,8 +265,8 @@ async function awaitResponse(
   runner: ChildProcess,
   { id, timeoutMs, signal }: Wait,
 ): Promise<Response> {
-  const giveUpAt = Date.now() + timeoutMs;
-  while (Date.now() < giveUpAt) {
+  const limit = deadline(timeoutMs);
+  while (!limit.hasPassed()) {
     signal?.throwIfAborted();
     if (runner.pid === undefined) throw new Error("The UI-test helper couldn't start xcodebuild.");
     // An answer written just before the helper stopped still counts, so a request that was done isn't sent again.

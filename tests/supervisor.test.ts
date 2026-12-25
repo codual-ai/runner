@@ -1,11 +1,17 @@
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runTool } from "../src/run-tool.js";
 import { supervised } from "../src/supervisor.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 import { HANG, isRunning, waitUntil } from "./helpers/processes.js";
+import { HOUR_MS, sleepForAnHour } from "./helpers/sleep.js";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 // A tool that starts a helper of its own, as a build starts compilers, and prints both pids.
 const TOOL_WITH_HELPER = `
@@ -58,6 +64,16 @@ describe("the supervisor", () => {
   it("says a tool timed out even when it exits cleanly on being stopped", async () => {
     const exitsWhenStopped = `process.on("SIGTERM", () => process.exit(0)); ${HANG}`;
     await expect(runTool(process.execPath, ["-e", exitsWhenStopped], 300)).rejects.toThrow(/timed out/);
+  });
+
+  it("doesn't count the time the computer slept toward a tool's time limit", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const running = runTool(process.execPath, ["-e", 'setTimeout(() => console.log("done"), 300)'], 30_000);
+    sleepForAnHour();
+    // On waking, Node fires every timer that came due while the computer slept.
+    vi.advanceTimersByTime(HOUR_MS);
+    vi.useRealTimers();
+    expect(await running).toBe("done\n");
   });
 
   it("waits for a stopped tool that ignores SIGTERM to end before rejecting", async () => {
