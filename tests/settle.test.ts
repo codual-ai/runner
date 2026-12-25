@@ -40,6 +40,19 @@ describe("settledCapture", () => {
       if (count === 2) sleepForAnHour();
       return values();
     };
-    expect(await settledCapture(capture, undefined, { intervalMs: 0, limitMs: 5_000 })).toEqual(frame(3));
+    // Slower than the limit's timer, so it sees the clocks jump.
+    expect(await settledCapture(capture, undefined, { intervalMs: 300, limitMs: 5_000 })).toEqual(frame(3));
+  });
+
+  it("gives up near its limit even when each capture is slow", async () => {
+    let count = 0;
+    const slowCapture = async () => {
+      count += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      return frame(count);
+    };
+    const startedAt = performance.now();
+    await settledCapture(slowCapture, undefined, { intervalMs: 0, limitMs: 2_000 });
+    expect(performance.now() - startedAt).toBeLessThan(3_000);
   });
 });

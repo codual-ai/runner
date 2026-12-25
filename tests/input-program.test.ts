@@ -111,9 +111,10 @@ describe("the input program", () => {
   it("doesn't count the time the computer slept toward a request's time limit", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval"] });
     try {
-      const { program } = await fakeProgram({ hangsOn: "home" });
+      const { program, log } = await fakeProgram({ hangsOn: "home" });
       const input = await startInputProgram(program, "SIM");
       const pressing = input.pressHome();
+      await vi.waitFor(async () => expect(await readFile(log, "utf8")).toContain("home"), 5_000);
       const outcome = pressing.then(
         () => "answered",
         (error: unknown) => String(error),

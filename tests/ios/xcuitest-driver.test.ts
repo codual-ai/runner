@@ -79,18 +79,22 @@ describe("the UI-test helper", () => {
     const cacheDir = await tempFolder();
     await fakeTools([{ call: ["xcodebuild"], hangMs: 60_000 }]);
     const helper = await startHelper({ cacheDir, testPlan: "plan", udid: "MINE", bundleId: "ai.habits" });
-    const answer = helper.describeScreen();
-    answer.catch(() => undefined);
     const [session] = await readdir(cacheDir);
     const folder = path.join(cacheDir, session!);
-    await vi.waitFor(async () => expect(await readdir(folder)).toContain("request.json"), 5_000);
-    sleepForAnHour();
-    // A few of the helper's polls see the jump before it answers.
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    await writeFile(path.join(folder, "response.json"), JSON.stringify({ id: 1, error: "It woke up." }));
-    await expect(answer).rejects.toThrow("couldn't describe: It woke up.");
-    // Without its folder the hung stand-in is killed rather than waited on.
-    await rm(folder, { recursive: true, force: true });
-    await helper.stop();
+    try {
+      const answer = helper.describeScreen();
+      answer.catch(() => undefined);
+      await vi.waitFor(async () => expect(await readdir(folder)).toContain("request.json"), 5_000);
+      // Long enough for the wait to have started before the computer sleeps, and for its timer to tick after.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      sleepForAnHour();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await writeFile(path.join(folder, "response.json"), JSON.stringify({ id: 1, error: "It woke up." }));
+      await expect(answer).rejects.toThrow("couldn't describe: It woke up.");
+    } finally {
+      // Without its folder the hung stand-in is killed rather than waited on.
+      await rm(folder, { recursive: true, force: true });
+      await helper.stop();
+    }
   });
 });
