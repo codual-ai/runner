@@ -4,6 +4,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { startTimeLimit } from "../clock.js";
 import { helperEnvironment } from "../environment.js";
 import { runTool } from "../run-tool.js";
 import type { PreparedDriver, ScreenDriver } from "../screen-driver.js";
@@ -264,22 +265,26 @@ async function awaitResponse(
   runner: ChildProcess,
   { id, timeoutMs, signal }: Wait,
 ): Promise<Response> {
-  const giveUpAt = Date.now() + timeoutMs;
-  while (Date.now() < giveUpAt) {
-    signal?.throwIfAborted();
-    if (runner.pid === undefined) throw new Error("The UI-test helper couldn't start xcodebuild.");
-    // An answer written just before the helper stopped still counts, so a request that was done isn't sent again.
-    const response = await readResponse(folder);
-    if (response?.id === id) return response;
-    if (runner.exitCode !== null) {
-      // Read once more: the answer may have landed between the read above and the exit.
-      const lastResponse = await readResponse(folder);
-      if (lastResponse?.id === id) return lastResponse;
-      throw await stoppedError(folder);
+  const limit = startTimeLimit(timeoutMs);
+  try {
+    while (!limit.hasRunOut()) {
+      signal?.throwIfAborted();
+      if (runner.pid === undefined) throw new Error("The UI-test helper couldn't start xcodebuild.");
+      // An answer written just before the helper stopped still counts, so a request that was done isn't sent again.
+      const response = await readResponse(folder);
+      if (response?.id === id) return response;
+      if (runner.exitCode !== null) {
+        // Read once more: the answer may have landed between the read above and the exit.
+        const lastResponse = await readResponse(folder);
+        if (lastResponse?.id === id) return lastResponse;
+        throw await stoppedError(folder);
+      }
+      await delay(POLL_MS);
     }
-    await delay(POLL_MS);
+    throw new Error(`The UI-test helper didn't answer within ${timeoutMs / 1000} s.`);
+  } finally {
+    limit.stop();
   }
-  throw new Error(`The UI-test helper didn't answer within ${timeoutMs / 1000} s.`);
 }
 
 /** Why the helper stopped, ending with its log's last lines: a busy simulator, to start it again, or any other. */

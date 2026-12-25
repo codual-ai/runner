@@ -4,6 +4,13 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A computer going to sleep no longer ends a run: time asleep doesn't count toward a wait's time limit, so a request,
+  a tool or a screen still settling picks up again on waking instead of timing out.
+
 ## 0.10.1 - 2026-12-21
 
 ### Fixed

@@ -4,6 +4,7 @@ import { access, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { setAwakeTimeout } from "../clock.js";
 import type { DeviceInput, ScreenFraction, TouchPhase } from "../device-input.js";
 import { runTool } from "../run-tool.js";
 import { lineSplitter } from "../tool-process.js";
@@ -181,7 +182,7 @@ function replyReader(child: ChildProcess) {
     if (hasEnded) return Promise.reject(endedError());
     return new Promise((resolve, reject) => {
       const done = () => {
-        clearTimeout(timer);
+        cancelTimeout();
         signal?.removeEventListener("abort", cancel);
         onLine = undefined;
         onEnd = undefined;
@@ -190,7 +191,7 @@ function replyReader(child: ChildProcess) {
         done();
         reject(error);
       };
-      const timer = setTimeout(() => fail(new Error(timeoutMessage)), timeoutMs);
+      const cancelTimeout = setAwakeTimeout(() => fail(new Error(timeoutMessage)), timeoutMs);
       const cancel = () => fail(signal?.reason);
       signal?.addEventListener("abort", cancel, { once: true });
       onLine = (line) => {

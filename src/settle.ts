@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { startTimeLimit } from "./clock.js";
 
 const SETTLE_INTERVAL_MS = 250;
 const SETTLE_LIMIT_MS = 5_000;
@@ -17,12 +18,16 @@ export async function settledCapture(
   signal?: AbortSignal,
   { intervalMs, limitMs }: SettleTiming = { intervalMs: SETTLE_INTERVAL_MS, limitMs: SETTLE_LIMIT_MS },
 ): Promise<Uint8Array> {
-  const giveUpAt = Date.now() + limitMs;
-  let previous = await capture();
-  for (;;) {
-    await delay(intervalMs, undefined, signal === undefined ? {} : { signal });
-    const current = await capture();
-    if (Buffer.from(current).equals(previous) || Date.now() >= giveUpAt) return current;
-    previous = current;
+  const limit = startTimeLimit(limitMs);
+  try {
+    let previous = await capture();
+    for (;;) {
+      await delay(intervalMs, undefined, signal === undefined ? {} : { signal });
+      const current = await capture();
+      if (Buffer.from(current).equals(previous) || limit.hasRunOut()) return current;
+      previous = current;
+    }
+  } finally {
+    limit.stop();
   }
 }

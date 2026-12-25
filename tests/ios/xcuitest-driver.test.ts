@@ -1,13 +1,15 @@
 import { execFile } from "node:child_process";
-import { readdir, rm } from "node:fs/promises";
+import { readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildHelper, startHelper } from "../../src/ios/xcuitest-driver.js";
 import { fakeTools, tempFolder } from "../helpers/fake-tools.js";
+import { sleepForAnHour } from "../helpers/sleep.js";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("the UI-test helper", () => {
@@ -71,5 +73,30 @@ describe("the UI-test helper", () => {
     // pgrep exits with 1 when no process has the folder in its command.
     const search = () => promisify(execFile)("pgrep", ["-f", cacheDir]);
     await vi.waitFor(() => expect(search()).rejects.toMatchObject({ code: 1 }), 5_000);
+  });
+
+  it("keeps waiting for an answer after the computer sleeps", async () => {
+    const cacheDir = await tempFolder();
+    await fakeTools([{ call: ["xcodebuild"], hangMs: 60_000 }]);
+    const helper = await startHelper({ cacheDir, testPlan: "plan", udid: "MINE", bundleId: "ai.habits" });
+    const [session] = await readdir(cacheDir);
+    const folder = path.join(cacheDir, session!);
+    try {
+      const answer = helper.describeScreen();
+      answer.catch(() => undefined);
+      await vi.waitFor(async () => expect(await readdir(folder)).toContain("request.json"), 5_000);
+      // Long enough for the wait to have started before the computer sleeps, and for its timer to tick after.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      sleepForAnHour();
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      // Written whole and moved into place, as the helper does.
+      await writeFile(path.join(folder, "response.tmp"), JSON.stringify({ id: 1, error: "It woke up." }));
+      await rename(path.join(folder, "response.tmp"), path.join(folder, "response.json"));
+      await expect(answer).rejects.toThrow("couldn't describe: It woke up.");
+    } finally {
+      // Without its folder the hung stand-in is killed rather than waited on.
+      await rm(folder, { recursive: true, force: true });
+      await helper.stop();
+    }
   });
 });
