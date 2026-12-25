@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -89,7 +89,9 @@ describe("the UI-test helper", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
       sleepForAnHour();
       await new Promise((resolve) => setTimeout(resolve, 600));
-      await writeFile(path.join(folder, "response.json"), JSON.stringify({ id: 1, error: "It woke up." }));
+      // Written whole and moved into place, as the helper does.
+      await writeFile(path.join(folder, "response.tmp"), JSON.stringify({ id: 1, error: "It woke up." }));
+      await rename(path.join(folder, "response.tmp"), path.join(folder, "response.json"));
       await expect(answer).rejects.toThrow("couldn't describe: It woke up.");
     } finally {
       // Without its folder the hung stand-in is killed rather than waited on.

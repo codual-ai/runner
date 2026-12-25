@@ -110,15 +110,15 @@ describe("the input program", () => {
 
   it("doesn't count the time the computer slept toward a request's time limit", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval"] });
+    const { program, log } = await fakeProgram({ hangsOn: "home" });
+    const input = await startInputProgram(program, "SIM");
     try {
-      const { program, log } = await fakeProgram({ hangsOn: "home" });
-      const input = await startInputProgram(program, "SIM");
       const pressing = input.pressHome();
-      await vi.waitFor(async () => expect(await readFile(log, "utf8")).toContain("home"), 5_000);
       const outcome = pressing.then(
         () => "answered",
         (error: unknown) => String(error),
       );
+      await vi.waitFor(async () => expect(await readFile(log, "utf8")).toContain("home"), 5_000);
       sleepForAnHour();
       // On waking, Node fires every timer that came due while the computer slept.
       await vi.advanceTimersByTimeAsync(HOUR_MS);
@@ -129,6 +129,7 @@ describe("the input program", () => {
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
+      await input.stop();
     }
   });
 });

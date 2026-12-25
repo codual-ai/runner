@@ -1,8 +1,8 @@
-/** How often an awake timeout counts the time that has passed. */
+/** How often awake time is counted. */
 const TICK_MS = 250;
 /**
- * The longest gap between two ticks that's counted in full. A longer gap means the computer slept, or this process
- * was held up, and counts as one tick.
+ * The longest gap between two ticks that counts. A longer gap means the computer slept, or this process was held
+ * up, and counts as nothing.
  */
 const LONGEST_AWAKE_GAP_MS = 1_000;
 
@@ -10,21 +10,34 @@ const LONGEST_AWAKE_GAP_MS = 1_000;
 const steadyClock = () => performance.now();
 
 /**
- * Like `setTimeout`, but calls `onTimeout` once `limitMs` has passed while the computer was awake, and returns a
- * function that cancels it. Node's clocks and timers keep counting while the computer sleeps on some systems, so a
- * plain timeout pending when it slept would fire the moment it wakes. This one adds up the time between regular
- * ticks instead, and counts a gap far longer than a tick as one tick.
+ * Adds up the time that passes while the computer is awake, given a tick at least every `LONGEST_AWAKE_GAP_MS`.
+ * Node's clocks and timers keep counting while the computer sleeps on some systems, so the gap a sleep leaves
+ * between two ticks is left out instead.
  */
-export function setAwakeTimeout(onTimeout: () => void, limitMs: number, clock = steadyClock): () => void {
+function awakeStopwatch(clock: () => number) {
   let awakeMs = 0;
   let lastTick = clock();
+  const counted = (gapMs: number) => (gapMs > LONGEST_AWAKE_GAP_MS ? 0 : gapMs);
+  return {
+    tick() {
+      const now = clock();
+      awakeMs += counted(now - lastTick);
+      lastTick = now;
+    },
+    elapsedMs: () => awakeMs + counted(clock() - lastTick),
+  };
+}
+
+/**
+ * Like `setTimeout`, but calls `onTimeout` once `limitMs` has passed while the computer was awake, so a timeout
+ * pending when it slept doesn't fire the moment it wakes. Returns a function that cancels it.
+ */
+export function setAwakeTimeout(onTimeout: () => void, limitMs: number, clock = steadyClock): () => void {
+  const stopwatch = awakeStopwatch(clock);
   const timer = setInterval(
     () => {
-      const now = clock();
-      const gap = now - lastTick;
-      lastTick = now;
-      awakeMs += gap > LONGEST_AWAKE_GAP_MS ? TICK_MS : gap;
-      if (awakeMs < limitMs) return;
+      stopwatch.tick();
+      if (stopwatch.elapsedMs() < limitMs) return;
       clearInterval(timer);
       onTimeout();
     },
@@ -42,13 +55,10 @@ export interface TimeLimit {
 
 /** A time limit of `limitMs` from now, counting only time awake, for a wait that checks it in a loop. */
 export function startTimeLimit(limitMs: number, clock = steadyClock): TimeLimit {
-  let hasRunOut = false;
-  const stop = setAwakeTimeout(
-    () => {
-      hasRunOut = true;
-    },
-    limitMs,
-    clock,
-  );
-  return { hasRunOut: () => hasRunOut, stop };
+  const stopwatch = awakeStopwatch(clock);
+  const timer = setInterval(stopwatch.tick, TICK_MS);
+  return {
+    hasRunOut: () => stopwatch.elapsedMs() >= limitMs,
+    stop: () => clearInterval(timer),
+  };
 }

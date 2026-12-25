@@ -42,12 +42,12 @@ describe("an awake timeout", () => {
     const computer = fakeComputer();
     const onTimeout = vi.fn();
     setAwakeTimeout(onTimeout, 10_000, computer.clock);
-    computer.stayAwake(9_000);
+    computer.stayAwake(9_750);
     computer.sleep(HOUR_MS);
-    // The tick after waking counts as one tick, as it can't tell how long of the gap was awake.
-    computer.stayAwake(500);
+    // The tick after waking counts nothing, as it can't tell how much of the gap was awake.
+    computer.stayAwake(250);
     expect(onTimeout).not.toHaveBeenCalled();
-    computer.stayAwake(500);
+    computer.stayAwake(250);
     expect(onTimeout).toHaveBeenCalledOnce();
   });
 
@@ -66,7 +66,7 @@ describe("a time limit", () => {
     const computer = fakeComputer();
     const limit = startTimeLimit(1_000, computer.clock);
     computer.sleep(HOUR_MS);
-    computer.stayAwake(750);
+    computer.stayAwake(1_000);
     expect(limit.hasRunOut()).toBe(false);
     computer.stayAwake(250);
     expect(limit.hasRunOut()).toBe(true);
@@ -74,5 +74,14 @@ describe("a time limit", () => {
     stopped.stop();
     computer.stayAwake(2_000);
     expect(stopped.hasRunOut()).toBe(false);
+  });
+
+  it("counts the time since its last tick, so it runs out on time between ticks", () => {
+    const computer = fakeComputer();
+    const limit = startTimeLimit(1_000, computer.clock);
+    computer.stayAwake(750);
+    expect(limit.hasRunOut()).toBe(false);
+    computer.sleep(250); // Awake, but before the next tick.
+    expect(limit.hasRunOut()).toBe(true);
   });
 });
