@@ -3,7 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createRunner, findApp as packageFindApp } from "../../src/create-runner.js";
 import { builtApp, derivedDataFor, targetArgs } from "../../src/ios/build.js";
-import { findApp, pickScheme } from "../../src/ios/find-app.js";
+import { findApp } from "../../src/ios/find-app.js";
+import { pickScheme } from "../../src/ios/pick-scheme.js";
 import { runTool } from "../../src/run-tool.js";
 import { fakeTools, tempFolder } from "../helpers/fake-tools.js";
 
@@ -20,18 +21,77 @@ const listReply = (key: "project" | "workspace", schemes: string[]) => ({
   stdout: JSON.stringify({ [key]: { name: "Habits", schemes } }),
 });
 
+type Settings = { WRAPPER_EXTENSION: string; SUPPORTED_PLATFORMS: string };
+const PHONE_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "iphoneos iphonesimulator" };
+const DESKTOP_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "macosx" };
+const WATCH_APP: Settings = { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "watchos watchsimulator" };
+const PHONE_EXTENSION: Settings = {
+  WRAPPER_EXTENSION: "appex",
+  SUPPORTED_PLATFORMS: "iphoneos iphonesimulator",
+};
+
+/** The build settings of the targets a scheme builds, in order; any scheme's when none is named. */
+const settingsReply = (scheme: string | undefined, ...targets: Settings[]) => ({
+  call: ["xcodebuild", "-showBuildSettings", "-json", ...(scheme === undefined ? [] : ["-scheme", scheme])],
+  stdout: JSON.stringify(targets.map((buildSettings) => ({ buildSettings }))),
+});
+const anyPhoneApp = settingsReply(undefined, PHONE_APP);
+
 describe("findApp", () => {
   it("prefers the workspace and picks the scheme named like it", async () => {
     const folder = await appFolder("Habits.xcodeproj", "Habits.xcworkspace");
-    const calls = await fakeTools([listReply("workspace", ["Pods-Habits", "Habits"])]);
+    const calls = await fakeTools([anyPhoneApp, listReply("workspace", ["Pods-Habits", "Habits"])]);
     expect(await findApp(folder)).toEqual({
       folder,
       container: { kind: "workspace", path: path.join(folder, "Habits.xcworkspace") },
       scheme: "Habits",
     });
+    const workspace = path.join(folder, "Habits.xcworkspace");
     expect(await calls()).toEqual([
-      ["xcodebuild", "-list", "-json", "-workspace", path.join(folder, "Habits.xcworkspace")],
+      ["xcodebuild", "-list", "-json", "-workspace", workspace],
+      [
+        "xcodebuild",
+        "-showBuildSettings",
+        "-json",
+        "-scheme",
+        "Habits",
+        "-workspace",
+        workspace,
+        "-configuration",
+        "Debug",
+      ],
     ]);
+  });
+
+  it("picks the phone app's scheme in a project with a desktop app and a phone app", async () => {
+    const folder = await appFolder("Habits.xcodeproj");
+    const calls = await fakeTools([
+      listReply("project", ["Habits", "Habits Share Extension", "Habits-Phone", "HabitsKit"]),
+      settingsReply("Habits", DESKTOP_APP),
+      settingsReply("Habits Share Extension", PHONE_EXTENSION, PHONE_APP),
+      settingsReply("Habits-Phone", PHONE_APP),
+    ]);
+    expect((await findApp(folder)).scheme).toBe("Habits-Phone");
+    const checked = (await calls()).filter((call) => call[1] === "-showBuildSettings").map((call) => call[4]);
+    expect(checked).toEqual(["Habits", "Habits Share Extension", "Habits-Phone"]);
+  });
+
+  it("passes over a watch app's scheme", async () => {
+    const folder = await appFolder("Habits.xcodeproj");
+    await fakeTools([
+      listReply("project", ["Habits Watch App", "Habits Phone"]),
+      settingsReply("Habits Watch App", WATCH_APP),
+      settingsReply("Habits Phone", PHONE_APP),
+    ]);
+    expect((await findApp(folder)).scheme).toBe("Habits Phone");
+  });
+
+  it("says so when no scheme builds an app for the phone simulator", async () => {
+    const folder = await appFolder("Habits.xcodeproj");
+    await fakeTools([listReply("project", ["Habits"]), settingsReply("Habits", DESKTOP_APP)]);
+    await expect(findApp(folder)).rejects.toThrow(
+      "No scheme builds an app that runs on the iOS Simulator; checked Habits.",
+    );
   });
 
   it("finds the app in the folder's ios folder, as cross-platform apps keep it, and keeps the folder as the app's", async () => {
@@ -39,7 +99,7 @@ describe("findApp", () => {
       path.join("ios", "Habits.xcodeproj"),
       path.join("ios", "Habits.xcworkspace"),
     );
-    await fakeTools([listReply("workspace", ["Habits"])]);
+    await fakeTools([anyPhoneApp, listReply("workspace", ["Habits"])]);
     expect(await findApp(folder)).toEqual({
       folder,
       container: { kind: "workspace", path: path.join(folder, "ios", "Habits.xcworkspace") },
@@ -50,7 +110,7 @@ describe("findApp", () => {
   it("looks in the project folder it's given instead, however deep inside the app's folder", async () => {
     for (const projectFolder of ["iosApp", path.join("ios", "App"), "..ios"]) {
       const folder = await appFolder(path.join(projectFolder, "App.xcodeproj"));
-      await fakeTools([listReply("project", ["App"])]);
+      await fakeTools([anyPhoneApp, listReply("project", ["App"])]);
       expect(await findApp(folder, undefined, { projectFolder })).toEqual({
         folder,
         container: { kind: "project", path: path.join(folder, projectFolder, "App.xcodeproj") },
@@ -65,7 +125,7 @@ describe("findApp", () => {
 
   it("passes the project folder on from the runner and the package's findApp", async () => {
     const folder = await appFolder(path.join("iosApp", "App.xcodeproj"));
-    await fakeTools([listReply("project", ["App"])]);
+    await fakeTools([anyPhoneApp, listReply("project", ["App"])]);
     const options = { projectFolder: "iosApp" };
     const runner = createRunner({ name: "Test" });
     for (const found of [
@@ -95,7 +155,7 @@ describe("findApp", () => {
 
   it("prefers a project in the folder itself to one in its ios folder", async () => {
     const folder = await appFolder("Habits.xcodeproj", "ios", path.join("ios", "Other.xcodeproj"));
-    await fakeTools([listReply("project", ["Habits"])]);
+    await fakeTools([anyPhoneApp, listReply("project", ["Habits"])]);
     expect((await findApp(folder)).container.path).toBe(path.join(folder, "Habits.xcodeproj"));
   });
 
@@ -123,20 +183,56 @@ describe("findApp", () => {
 });
 
 describe("pickScheme", () => {
-  it("takes the only scheme, whatever its name", () => {
-    expect(pickScheme(["App"], "Habits")).toBe("App");
+  /** A check that answers yes for `phoneSchemes` and records each scheme it's asked about. */
+  const fakeCheck = (...phoneSchemes: string[]) => {
+    const checked: string[] = [];
+    const check = async (scheme: string) => {
+      checked.push(scheme);
+      return phoneSchemes.includes(scheme);
+    };
+    return { check, checked };
+  };
+
+  it("takes the only scheme, whatever its name, when it builds a phone app", async () => {
+    expect(await pickScheme(["App"], "Habits", fakeCheck("App").check)).toBe("App");
+    await expect(pickScheme(["App"], "Habits", fakeCheck().check)).rejects.toThrow(/checked App\./);
   });
 
-  it("refuses to guess between schemes that aren't named like the project", () => {
-    expect(() => pickScheme(["Staging", "Production"], "Habits")).toThrow(/Staging, Production/);
-    expect(() => pickScheme([], "Habits")).toThrow(/no scheme/);
+  it("checks only the scheme named like the project when it builds a phone app", async () => {
+    const { check, checked } = fakeCheck("Habits", "Habits Widget");
+    expect(await pickScheme(["Pods-Habits", "Habits Widget", "Habits"], "Habits", check)).toBe("Habits");
+    expect(checked).toEqual(["Habits"]);
+  });
+
+  it("goes on to the schemes named after the project when the one named like it builds a desktop app", async () => {
+    const { check, checked } = fakeCheck("Habits-Phone");
+    const schemes = ["HabitsKit", "Habits", "Habits Watch App", "Habits-Phone", "Habits-Phone Tests", "Pods"];
+    expect(await pickScheme(schemes, "Habits", check)).toBe("Habits-Phone");
+    expect(checked).toEqual(["Habits", "HabitsKit", "Habits Watch App", "Habits-Phone"]);
+  });
+
+  it("refuses to guess between schemes that aren't named like the project", async () => {
+    const { check, checked } = fakeCheck("Staging", "Production");
+    await expect(pickScheme(["Staging", "Production"], "Habits", check)).rejects.toThrow(
+      /Staging, Production/,
+    );
+    await expect(pickScheme([], "Habits", check)).rejects.toThrow(/no scheme/);
+    expect(checked).toEqual([]);
+  });
+
+  it("names the schemes it checked when none builds a phone app", async () => {
+    await expect(
+      pickScheme(["Habits", "Habits Share Extension", "Kit"], "Habits", fakeCheck().check),
+    ).rejects.toThrow(
+      "No scheme builds an app that runs on the iOS Simulator; checked Habits, Habits Share Extension.",
+    );
   });
 });
 
 describe("build", () => {
   it("builds for the simulator into the app's own folder in the runner's cache", async () => {
     const folder = await appFolder("Habits.xcodeproj");
-    await fakeTools([listReply("project", ["Habits"])]);
+    await fakeTools([anyPhoneApp, listReply("project", ["Habits"])]);
     const derivedData = derivedDataFor(CACHE, folder);
     const project = path.join(folder, "Habits.xcodeproj");
     expect(targetArgs(await findApp(folder), derivedData).join(" ")).toBe(

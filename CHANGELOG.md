@@ -10,6 +10,8 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 
 - A computer going to sleep no longer ends a run: time asleep doesn't count toward a wait's time limit, so a request,
   a tool or a screen still settling picks up again on waking instead of timing out.
+- In a project with a desktop app and a phone app, Runner builds the phone app's scheme rather than the scheme named
+  like the project, and says plainly when no scheme builds an app that runs on the iOS Simulator.
 
 ## 0.10.1 - 2026-12-21
 
