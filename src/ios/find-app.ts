@@ -4,11 +4,12 @@ import { z } from "zod";
 import type { FindOptions } from "../app-builder.js";
 import { hasCode } from "../has-code.js";
 import { runTool } from "../run-tool.js";
+import { pickScheme, type SchemeContainer, simulatorCheck } from "./pick-scheme.js";
 
 /** An iOS app's Xcode container and the scheme that builds it. */
 export interface IosApp {
   folder: string;
-  container: { kind: "project" | "workspace"; path: string };
+  container: SchemeContainer;
   scheme: string;
 }
 
@@ -22,21 +23,28 @@ const listSchema = z.union([
 const DEFAULT_PROJECT_FOLDER = "ios";
 
 /**
- * Finds the app in `folder`: its one workspace (or else its one project), and the scheme to build. When `folder` has
- * neither, looks in its project folder, `ios` unless given; `folder` stays the app's. Fails for a project folder
- * outside `folder`.
+ * Finds the app in `folder`: its one workspace (or else its one project), and the scheme that builds its phone app.
+ * When `folder` has neither, looks in its project folder, `ios` unless given; `folder` stays the app's. Fails for a
+ * project folder outside `folder`. Xcode reads the schemes' build settings with `environment`, or with this process's
+ * own.
  */
 export async function findApp(
   folder: string,
   signal?: AbortSignal,
   { projectFolder = DEFAULT_PROJECT_FOLDER }: FindOptions = {},
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<IosApp> {
   const container = await findContainer(folder, projectFolderIn(folder, projectFolder));
   const listed = listSchema.parse(
     JSON.parse(await runTool("xcodebuild", listArgs(container), LIST_TIMEOUT_MS, signal)),
   );
   const schemes = "project" in listed ? listed.project.schemes : listed.workspace.schemes;
-  return { folder, container, scheme: pickScheme(schemes, path.parse(container.path).name) };
+  const scheme = await pickScheme(
+    schemes,
+    path.parse(container.path).name,
+    simulatorCheck(container, environment, signal),
+  );
+  return { folder, container, scheme };
 }
 
 /** The project folder's path; fails when it isn't a folder inside `folder`. */
@@ -98,12 +106,3 @@ function onlyOne(names: readonly string[]): string {
 }
 
 const listArgs = (container: IosApp["container"]) => ["-list", "-json", `-${container.kind}`, container.path];
-
-/** The only scheme, or the one named like the project when there are several. */
-export function pickScheme(schemes: readonly string[], projectName: string): string {
-  const [only, ...others] = schemes;
-  if (only === undefined) throw new Error("The app has no scheme. Open it in Xcode once to create one.");
-  if (others.length === 0) return only;
-  if (schemes.includes(projectName)) return projectName;
-  throw new Error(`Couldn't tell which scheme builds the app: ${schemes.join(", ")}.`);
-}

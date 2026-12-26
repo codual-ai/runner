@@ -10,8 +10,8 @@ small.
   `open-device.ts` and `lock.ts` claim the tool's device, `running-app.ts` opens an app in one call,
   `supervisor.ts` and `supervisor-process.cjs` stop every process the runner starts, `sign-in.ts` holds the sign-in
   checks.
-- `src/ios`: the iOS Simulator. `simctl.ts` and `simulator-record.ts` own the tool's simulator, `find-app.ts` and
-  `build.ts` build the app, `xcuitest-driver.ts` drives the UI-test helper.
+- `src/ios`: the iOS Simulator. `simctl.ts` and `simulator-record.ts` own the tool's simulator, `find-app.ts`,
+  `pick-scheme.ts` and `build.ts` build the app, `xcuitest-driver.ts` drives the UI-test helper.
 - `helper`: the UI-test helper, an Xcode project shipped inside the package and built on the user's machine.
 - `tests`: unit tests with fake tools (`tests/helpers`), and one end-to-end test that runs only when asked.
 

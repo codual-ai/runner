@@ -23,6 +23,7 @@ afterEach(() => {
 const SETTINGS = {
   buildSettings: {
     WRAPPER_EXTENSION: "app",
+    SUPPORTED_PLATFORMS: "iphoneos iphonesimulator",
     TARGET_BUILD_DIR: "/products",
     FULL_PRODUCT_NAME: "Habits.app",
     PRODUCT_BUNDLE_IDENTIFIER: "ai.habits",
@@ -61,7 +62,7 @@ describe("openApp", () => {
     await running.close();
   });
 
-  it("keeps the secret variables from the app's build, and passes on every other one", async () => {
+  it("keeps the secret variables from the app's scheme check and build, and passes on every other one", async () => {
     vi.stubEnv("DUMMY_SECRET", "secret-value");
     vi.stubEnv("DUMMY_PLAIN", "plain-value");
     const { folder, cache } = await setUp();
@@ -71,7 +72,8 @@ describe("openApp", () => {
     const variables = (await calls())
       .filter(([tool, action]) => tool === "xcodebuild" && action !== "-list")
       .map((call) => call.filter((part) => part.startsWith("DUMMY_")));
-    expect(variables).toEqual([["DUMMY_PLAIN=plain-value"], ["DUMMY_PLAIN=plain-value"]]);
+    // The scheme's check, the build, and its settings.
+    expect(variables).toEqual(Array(3).fill(["DUMMY_PLAIN=plain-value"]));
   });
 
   it("installs over the app already there, then launches it with the given arguments and environment", async () => {
