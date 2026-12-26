@@ -2,17 +2,30 @@ import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { hasCode } from "./has-code.js";
+import type { Owner, Slots } from "./owner.js";
 
 const PID = /^\d+$/;
 const RECLAIM_SUFFIX = ".reclaim";
 export const busyMessage = (toolName: string) =>
   `Another ${toolName} run is using the simulator. Let it finish, then try again.`;
+const allSlotsBusyMessage = (toolName: string, count: number) =>
+  `All ${count} ${toolName} devices are in use. Let a run finish, then try again.`;
 
 /** Claims the tool's simulator for this process, or fails while another live run holds it. Returns the release. */
 export async function lockSimulator(lockFile: string, toolName: string): Promise<() => Promise<void>> {
   const release = await tryLock(lockFile);
   if (release === undefined) throw new Error(busyMessage(toolName));
   return release;
+}
+
+/** Claims the first of `slots` no live run holds, in order, or fails while each one is held. Returns the release. */
+export async function lockFreeSlot(slots: Slots): Promise<{ owner: Owner; release: () => Promise<void> }> {
+  for (const owner of slots) {
+    const release = await tryLock(owner.lockFile);
+    if (release !== undefined) return { owner, release };
+  }
+  const [{ name }] = slots;
+  throw new Error(slots.length === 1 ? busyMessage(name) : allSlotsBusyMessage(name, slots.length));
 }
 
 /** Takes the lock file unless a live process holds it, reclaiming one a dead process left. Returns the release. */

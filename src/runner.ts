@@ -1,6 +1,6 @@
 import type { FindOptions } from "./app-builder.js";
-import { type OpenedDevice, openDevice, type Simulator } from "./open-device.js";
-import { ownerFor } from "./owner.js";
+import { type OpenedDevice, openDevice, removeDevice, type Simulator } from "./open-device.js";
+import { ownerFor, slotsFor } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { type OpenOptions, openApp, type RunningApp } from "./running-app.js";
 
@@ -13,35 +13,51 @@ export interface RunnerOptions {
   secretVariables?: readonly string[];
   /** The iPhone model to run on, such as "iPhone 17 Pro"; by default an iPhone 16. Each model is its own device. */
   model?: string | undefined;
+  /**
+   * How many devices the runner may use at once, 1 by default. Each open takes the first free slot, creating its
+   * device the first time; releasing or closing frees the slot and keeps the device for the next run.
+   */
+  slots?: number | undefined;
 }
 
-/** Builds apps and runs them on one tool's own device. */
+/** Builds apps and runs them on one tool's own devices. */
 export interface Runner<App> {
-  /** The only device this runner boots, changes or shuts down, such as "Codual <name> iPhone". */
+  /** The first slot's device, the only one with one slot, such as "Codual <name> iPhone". */
   deviceName: string;
   /** @deprecated Use `deviceName`. */
   simulatorName: string;
   /** The app in `folder`, or in its project folder; fails with a plain message when there is none, or several. */
   findApp(folder: string, signal?: AbortSignal, options?: FindOptions): Promise<App>;
-  /** Claims the runner's device for this process, creating it the first time; fails while another run holds it. */
+  /**
+   * Claims the first free slot's device for this process, creating it the first time; fails while every slot is
+   * held.
+   */
   openDevice(signal?: AbortSignal): Promise<OpenedDevice<App>>;
   /** @deprecated Use `openDevice`. */
   openSimulator(signal?: AbortSignal): Promise<Simulator<App>>;
-  /** Builds the app in `folder`, launches it and starts the UI-test helper, holding the simulator until closed. */
+  /** Builds the app in `folder`, launches it on the first free slot's device and holds that device until closed. */
   openApp(folder: string, options?: OpenOptions): Promise<RunningApp<App>>;
+  /**
+   * Deletes the device in `slot` and its own files, so the runner uses fewer; it is made afresh if that slot is used
+   * again. Any slot can be removed, even past `slots`. Fails while a run holds it.
+   */
+  removeDevice(slot: number, signal?: AbortSignal): Promise<void>;
 }
 
 export function runnerOn<App>(
   platform: Platform<App>,
-  { name, cacheDir, secretVariables, model }: RunnerOptions,
+  { name, cacheDir, secretVariables, model, slots: count }: RunnerOptions,
 ): Runner<App> {
-  const owner = ownerFor(name, cacheDir, secretVariables, model);
+  const slots = slotsFor(name, cacheDir, secretVariables, model, count);
+  const [first] = slots;
   return {
-    deviceName: owner.simulatorName,
-    simulatorName: owner.simulatorName,
-    findApp: platform.builder(owner).find,
-    openDevice: (signal) => openDevice(owner, platform, signal),
-    openSimulator: (signal) => openDevice(owner, platform, signal),
-    openApp: (folder, options) => openApp(owner, platform, folder, options),
+    deviceName: first.simulatorName,
+    simulatorName: first.simulatorName,
+    findApp: platform.builder(first).find,
+    openDevice: (signal) => openDevice(slots, platform, signal),
+    openSimulator: (signal) => openDevice(slots, platform, signal),
+    openApp: (folder, options) => openApp(slots, platform, folder, options),
+    removeDevice: (slot, signal) =>
+      removeDevice(ownerFor(name, cacheDir, secretVariables, model, slot), platform, signal),
   };
 }

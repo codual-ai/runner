@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { access, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,8 +36,9 @@ export async function buildInputProgram(cacheDir: string, signal?: AbortSignal):
   const program = path.join(cacheDir, "input", await versionOf(sources), PROGRAM_NAME);
   if (await exists(program)) return program;
   await mkdir(path.dirname(program), { recursive: true });
-  // Built beside it, then moved into place, so a build that stops halfway leaves nothing that looks finished.
-  const building = `${program}-${process.pid}`;
+  // Built beside it, then moved into place, so a build that stops halfway leaves nothing that looks finished. Each
+  // build has its own file, so two devices starting input at once don't build into the same one.
+  const building = `${program}-${randomUUID()}`;
   try {
     await runTool("xcrun", ["swiftc", "-O", ...sources, "-o", building], BUILD_TIMEOUT_MS, signal);
     await rename(building, program);

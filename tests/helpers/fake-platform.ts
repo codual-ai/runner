@@ -57,6 +57,7 @@ export function fakePlatform(steps: FakeSteps = {}) {
       },
     }),
     ownDevice: async () => device,
+    removeDevice: () => step("removeDevice"),
     prepareDriver: async () => {
       await step("prepareDriver");
       return { start: async () => driver };

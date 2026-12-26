@@ -17,7 +17,14 @@ export interface Owner {
   lockFile: string;
   /** Records which simulator the runner created, so it never takes another by its name; beside the lock. */
   simulatorRecord: string;
+  /** Which of the tool's devices this is, from 1; the first keeps the names it had before there were several. */
+  slot: number;
+  /** Where this slot's own files live, such as the screen driver's build: the cache folder itself for slot 1. */
+  slotDir: string;
 }
+
+/** The tool's devices to choose from, in the order they are taken: slot 1 first. */
+export type Slots = readonly [Owner, ...Owner[]];
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 /** "iPhone", then its model in letters, digits, spaces and brackets, such as "iPhone SE (3rd generation)". */
@@ -26,37 +33,72 @@ const MODEL = /^iPhone [A-Za-z0-9 ()]+$/;
 export const DEFAULT_MODEL = "iPhone 16";
 
 /**
- * What the tool `name` owns on `model`. Names differing only in case own the same simulator, cache and lock. Each
- * model is its own simulator; all share the tool's one lock and build cache, so switching models reuses builds.
+ * What the tool `name` owns on `model` in `slot`. Names differing only in case own the same simulator, cache and
+ * lock. Each model is its own simulator; all share the tool's build cache, and each slot's lock, so switching models
+ * reuses builds. Each slot is its own simulator and lock, so several runs can go at once.
  */
 export function ownerFor(
   name: string,
   cacheDir: string | undefined,
   secretVariables: readonly string[] = [],
   model = DEFAULT_MODEL,
+  slot = 1,
 ): Owner {
   if (!NAME.test(name)) throw new Error(`A runner's name is letters and digits, not "${name}".`);
   if (!MODEL.test(model))
     throw new Error(`A runner's model is an iPhone, such as "iPhone 17 Pro", not "${model}".`);
+  checkSlotCount(slot, "slot");
   const caches = path.join(homedir(), "Library", "Caches");
   const isDefault = model === DEFAULT_MODEL;
   const key = name.toLowerCase();
-  const simulatorKey = isDefault
-    ? key
-    : [
-        key,
-        ...model
-          .toLowerCase()
-          .split(/[^a-z0-9]+/)
-          .filter(Boolean),
-      ].join("-");
+  const simulatorKey = isDefault ? key : [key, ...wordsOf(model)].join("-");
+  const toolCache = cacheDir ?? path.join(caches, `codual-${key}`);
   return {
     name,
-    simulatorName: isDefault ? `Codual ${name} iPhone` : `Codual ${name} ${model}`,
+    simulatorName: withSlotName(isDefault ? `Codual ${name} iPhone` : `Codual ${name} ${model}`, slot),
     model,
-    cacheDir: cacheDir ?? path.join(caches, `codual-${key}`),
+    cacheDir: toolCache,
     secretVariables,
-    lockFile: path.join(caches, "codual-runner", "locks", `${key}.lock`),
-    simulatorRecord: path.join(caches, "codual-runner", "simulators", `${simulatorKey}.json`),
+    lockFile: path.join(caches, "codual-runner", "locks", `${withSlotKey(key, slot)}.lock`),
+    simulatorRecord: path.join(
+      caches,
+      "codual-runner",
+      "simulators",
+      `${withSlotKey(simulatorKey, slot)}.json`,
+    ),
+    slot,
+    slotDir: slot === 1 ? toolCache : path.join(toolCache, "slots", String(slot)),
   };
 }
+
+/** Slots 1 to `count` of the tool `name` on `model`. */
+export function slotsFor(
+  name: string,
+  cacheDir: string | undefined,
+  secretVariables: readonly string[] = [],
+  model = DEFAULT_MODEL,
+  count = 1,
+): Slots {
+  checkSlotCount(count, "number of slots");
+  const others = Array.from({ length: count - 1 }, (_, index) =>
+    ownerFor(name, cacheDir, secretVariables, model, index + 2),
+  );
+  return [ownerFor(name, cacheDir, secretVariables, model), ...others];
+}
+
+function checkSlotCount(value: number, what: string): void {
+  if (!Number.isInteger(value) || value < 1)
+    throw new Error(`A runner's ${what} is a whole number from 1, not ${value}.`);
+}
+
+const wordsOf = (model: string) =>
+  model
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+/** Slot 1 keeps the name it always had; slot 2 on adds its number, such as "Codual Desktop iPhone · 2". */
+const withSlotName = (name: string, slot: number) => (slot === 1 ? name : `${name} · ${slot}`);
+
+/** Slot 1 keeps the file it always had; slot 2 on adds its number, such as "desktop-slot-2". */
+const withSlotKey = (key: string, slot: number) => (slot === 1 ? key : `${key}-slot-${slot}`);
