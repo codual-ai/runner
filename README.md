@@ -9,13 +9,13 @@ done.
 
 It runs on an iPhone 16 unless you choose another model: `createRunner({ name, model: "iPhone 17 Pro" })` uses a
 simulator of its own named `Codual <name> iPhone 17 Pro`. Each model keeps its own app data; they share your
-tool's builds, and one run at a time.
+tool's builds, and one run at a time unless you give it slots.
 
 To run several apps at once, such as one per open session, pass how many devices it may use: `createRunner({ name,
 slots: 3 })`. Each `openApp` or `openDevice` takes the first free slot, like a parking spot: slot 1 is the device
-above, and slot 2 on get their own, such as `Codual <name> iPhone · 2`, made the first time they're needed. Closing
+above, and slots 2 and up get their own, such as `Codual <name> iPhone · 2`, made the first time they're needed. Closing
 a run frees its slot and keeps the device for the next run; `app.slot` and `app.deviceName` say which one it got.
-`runner.removeDevice(3)` deletes slot 3's device when you need fewer (slot 2 on; slot 1 is kept); it refuses while
+`runner.removeDevice(3)` deletes slot 3's device when you need fewer (slots 2 and up; slot 1 is kept); it refuses while
 a run holds it. Slots share your tool's builds, so give each run at once its own copy of the project, such as a git
 worktree: two builds of one folder at once would get in each other's way.
 
