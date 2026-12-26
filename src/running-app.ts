@@ -3,7 +3,7 @@ import type { LaunchOptions } from "./device.js";
 import type { DeviceInput } from "./device-input.js";
 import { type Gestures, gesturesOn } from "./gestures.js";
 import { claimDevice, writeSettledScreenshot } from "./open-device.js";
-import type { Owner } from "./owner.js";
+import type { Slots } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
 import { type Helper, type PreparedDriver, type ScreenDriver, withTapElement } from "./screen-driver.js";
@@ -18,6 +18,10 @@ export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   bundleId: string;
   /** The id of the device the app runs on, such as the simulator's UDID, for tools that look at the app themselves. */
   readonly deviceId: string;
+  /** Which of the runner's devices the app runs on, from 1. */
+  readonly slot: number;
+  /** The name the runner gives the device the app runs on, such as "Codual <name> iPhone · 2" for slot 2. */
+  readonly deviceName: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
    * couldn't be taken.
@@ -47,17 +51,20 @@ export interface OpenOptions extends FindOptions {
   launch?: LaunchOptions | ((signal?: AbortSignal) => Promise<LaunchOptions>);
 }
 
-/** Builds the app in `folder`, then installs and launches it on the owner's simulator, holding it for this run. */
+/**
+ * Builds the app in `folder`, then installs and launches it on the first free slot's device, holding it for this run.
+ */
 export async function openApp<App>(
-  owner: Owner,
+  slots: Slots,
   platform: Platform<App>,
   folder: string,
   { signal, launch: launchOptions, projectFolder }: OpenOptions = {},
 ): Promise<RunningApp<App>> {
-  // Before the simulator is claimed or created, so a folder with no app costs nothing.
-  const builder = platform.builder(owner);
+  // Before the simulator is claimed or created, so a folder with no app costs nothing. Every slot shares the builds.
+  const builder = platform.builder(slots[0]);
   const app = await builder.find(folder, signal, { projectFolder });
-  const device = await claimDevice(owner, platform, signal);
+  const device = await claimDevice(slots, platform, signal);
+  const { owner } = device;
   const shutDownAndRelease = async () => {
     try {
       await device.shutDown();
@@ -128,6 +135,8 @@ export async function openApp<App>(
       appId: built.appId,
       bundleId: built.appId,
       deviceId: device.id,
+      slot: owner.slot,
+      deviceName: owner.simulatorName,
       launchScreenshot,
       screenshot: (file) => writeSettledScreenshot(device, file, signal),
       restart: launch,

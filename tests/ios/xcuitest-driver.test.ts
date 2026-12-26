@@ -3,7 +3,9 @@ import { readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { iosPlatform } from "../../src/ios/platform.js";
 import { buildHelper, startHelper } from "../../src/ios/xcuitest-driver.js";
+import { ownerFor } from "../../src/owner.js";
 import { fakeTools, tempFolder } from "../helpers/fake-tools.js";
 import { sleepForAnHour } from "../helpers/sleep.js";
 
@@ -20,6 +22,14 @@ describe("the UI-test helper", () => {
     const project = path.join(cacheDir, "helper-project", "CodualRunnerHelper.xcodeproj");
     expect((await calls())[0]).toContain(project);
     expect(await readdir(project)).toContain("project.pbxproj");
+  });
+
+  it("is built in each slot's own folder, so a build never clears a helper another slot runs", async () => {
+    const owner = ownerFor("Test", await tempFolder(), [], undefined, 2);
+    const calls = await fakeTools([]);
+    await expect(iosPlatform.prepareDriver(owner)).rejects.toThrow(); // The fake xcodebuild builds nothing.
+    const [build] = await calls();
+    expect(build).toContain(path.join(owner.slotDir, "helper"));
   });
 
   it("is built and run with the few variables it needs and its own settings", async () => {

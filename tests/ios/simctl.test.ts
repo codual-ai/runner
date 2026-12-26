@@ -1,6 +1,15 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { launch, ownSimulator, pickRuntime, type Runtime, show, shutdown } from "../../src/ios/simctl.js";
+import {
+  deleteSimulator,
+  launch,
+  ownSimulator,
+  pickRuntime,
+  type Runtime,
+  show,
+  shutdown,
+} from "../../src/ios/simctl.js";
+import { removeSimulatorDevice } from "../../src/ios/simulator-device.js";
 import { readRecordedSimulator, recordSimulator } from "../../src/ios/simulator-record.js";
 import { devicesReply, fakeTools, TEST_SIMULATOR, tempFolder } from "../helpers/fake-tools.js";
 
@@ -70,6 +79,16 @@ describe("the runner's own simulator", () => {
     expect(await ownSimulator(SIMULATOR_NAME, "iPhone 16", record)).toBe("NEW");
     expect(touches(await calls(), "BY HAND")).toBe(false);
     expect(await readRecordedSimulator(record)).toBe("NEW");
+  });
+
+  it("never keeps a later slot's simulator by its name alone", async () => {
+    const record = await newRecord();
+    const calls = await fakeTools([
+      devicesReply({ ...SOMEONE_ELSES, udid: "BY HAND", name: `${SIMULATOR_NAME} · 2` }),
+      ...CREATES_NEW,
+    ]);
+    expect(await ownSimulator(`${SIMULATOR_NAME} · 2`, "iPhone 16", record, undefined, 2)).toBe("NEW");
+    expect(touches(await calls(), "BY HAND")).toBe(false);
   });
 
   it("creates one with its name on the newest runtime this Xcode can test on, touching no other", async () => {
@@ -202,5 +221,46 @@ describe("showing the simulator", () => {
     const showing = show("MINE", stop.signal);
     setTimeout(() => stop.abort(new Error("stopped")), 500);
     await expect(showing).rejects.toThrow("stopped");
+  });
+});
+
+describe("removing the runner's own simulator", () => {
+  it("shuts it down if booted, then deletes it, touching no other", async () => {
+    const calls = await fakeTools([devicesReply(SOMEONE_ELSES, TEST_SIMULATOR)]);
+    await deleteSimulator("MINE");
+    const changes = (await calls()).filter((call) => call[2] !== "list");
+    expect(changes).toEqual([
+      ["xcrun", "simctl", "shutdown", "MINE"],
+      ["xcrun", "simctl", "delete", "MINE"],
+    ]);
+  });
+
+  it("leaves one already gone alone", async () => {
+    const calls = await fakeTools([devicesReply(SOMEONE_ELSES)]);
+    await deleteSimulator("MINE");
+    expect((await calls()).filter((call) => call[2] !== "list")).toEqual([]);
+  });
+
+  it("deletes only the recorded one and its record, never one by its name", async () => {
+    const record = await newRecord();
+    await recordSimulator(record, "MINE");
+    const calls = await fakeTools([
+      devicesReply(
+        { ...TEST_SIMULATOR, state: "Shutdown" },
+        { ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME },
+      ),
+    ]);
+    await removeSimulatorDevice({ simulatorRecord: record });
+    expect(await calls()).toContainEqual(["xcrun", "simctl", "delete", "MINE"]);
+    expect(touches(await calls(), "BY HAND")).toBe(false);
+    expect(await readRecordedSimulator(record)).toBeUndefined();
+  });
+
+  it("deletes nothing before it has recorded one", async () => {
+    const calls = await fakeTools([
+      devicesReply({ ...SOMEONE_ELSES, udid: "BY HAND", name: SIMULATOR_NAME }),
+    ]);
+    await removeSimulatorDevice({ simulatorRecord: await newRecord() });
+    expect(await calls()).toEqual([]);
   });
 });

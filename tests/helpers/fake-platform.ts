@@ -56,7 +56,9 @@ export function fakePlatform(steps: FakeSteps = {}) {
         return BUILT;
       },
     }),
-    ownDevice: async () => device,
+    // Slot 1's device is "FAKE"; each later slot has its own, such as "FAKE-2".
+    ownDevice: async (owner) => (owner.slot === 1 ? device : { ...device, id: `FAKE-${owner.slot}` }),
+    removeDevice: () => step("removeDevice"),
     prepareDriver: async () => {
       await step("prepareDriver");
       return { start: async () => driver };

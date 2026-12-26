@@ -4,6 +4,18 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Several devices at once: `createRunner({ name, slots: 3 })` lets a tool run up to three apps at the same time.
+  Each `openApp` or `openDevice` takes the first free slot, creating its device the first time, and closing frees it
+  for the next run. Slot 2 on are named like the first plus their number, such as `Codual <name> iPhone · 2`;
+  `slot` and `deviceName` on an open app or device say which one it got. Without `slots`, a runner keeps its one
+  device, its names and its files as before.
+- `runner.removeDevice(slot)` deletes a later slot's device and its files, for a tool that needs fewer; it refuses
+  while a run holds that slot, and for slot 1. A runner has at most 16 slots.
+
 ## 0.10.2 - 2026-12-26
 
 ### Fixed

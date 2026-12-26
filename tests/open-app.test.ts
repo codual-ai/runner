@@ -14,7 +14,7 @@ describe("opening an app on any platform", () => {
   it("builds and prepares the driver, then boots, installs, launches and starts it", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();
-    await (await openApp(owner, platform, "/habits")).close();
+    await (await openApp([owner], platform, "/habits")).close();
     expect(calls.slice(0, 2).sort()).toEqual(["build", "prepareDriver"]);
     expect(calls.slice(2)).toEqual(["boot", "install", "launch", "stop", "shutDown"]);
   });
@@ -33,14 +33,14 @@ describe("opening an app on any platform", () => {
         },
       }),
     };
-    await (await openApp(owner, finding, "/habits", { projectFolder: "iosApp" })).close();
+    await (await openApp([owner], finding, "/habits", { projectFolder: "iosApp" })).close();
     expect(looked).toEqual([{ projectFolder: "iosApp" }]);
   });
 
   it("says which device the app runs on", async () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     await running.close();
     expect(running.deviceId).toBe("FAKE");
   });
@@ -48,7 +48,7 @@ describe("opening an app on any platform", () => {
   it("holds the device until closed, and closes once however often it's asked", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     await expect(lockSimulator(owner.lockFile, owner.name)).rejects.toThrow(/Another Test run/);
     await Promise.all([running.close(), running.close()]);
     expect(calls.filter((call) => call === "shutDown")).toHaveLength(1);
@@ -61,7 +61,7 @@ describe("opening an app on any platform", () => {
       install: () => Promise.reject(new Error("Invalid bundle")),
       shutDown: () => Promise.reject(new Error("Unable to shut down")),
     });
-    await expect(openApp(owner, platform, "/habits")).rejects.toThrow("Invalid bundle");
+    await expect(openApp([owner], platform, "/habits")).rejects.toThrow("Invalid bundle");
     expect(calls).not.toContain("launch");
     expect(calls.filter((call) => call === "shutDown")).toHaveLength(1);
     await freeLock(owner);
@@ -70,7 +70,7 @@ describe("opening an app on any platform", () => {
   it("still shuts down and frees the device when stopping the driver fails", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform({ stop: () => Promise.reject(new Error("The helper hung.")) });
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     await expect(running.close()).rejects.toThrow("The helper hung.");
     expect(calls).toContain("shutDown");
     await freeLock(owner);
@@ -86,7 +86,7 @@ describe("opening an app on any platform", () => {
         isDriverBuilt = true;
       },
     });
-    await expect(openApp(owner, platform, "/habits")).rejects.toThrow("error: no Swift");
+    await expect(openApp([owner], platform, "/habits")).rejects.toThrow("error: no Swift");
     expect(isDriverBuilt).toBe(true);
     await freeLock(owner);
   });
@@ -100,7 +100,7 @@ describe("opening an app on any platform", () => {
       doneBefore = [...calls];
       return fresh;
     };
-    await (await openApp(owner, platform, "/habits", { launch })).close();
+    await (await openApp([owner], platform, "/habits", { launch })).close();
     expect(doneBefore).toContain("install");
     expect(doneBefore).not.toContain("launch");
     expect(launches).toEqual([fresh]);
@@ -111,7 +111,7 @@ describe("opening an app on any platform", () => {
     const { platform, calls, launches } = fakePlatform();
     let count = 0;
     const launch = async () => ({ environment: { LAUNCH: String(++count) } });
-    const running = await openApp(owner, platform, "/habits", { launch });
+    const running = await openApp([owner], platform, "/habits", { launch });
     const before = calls.length;
     await running.restart();
     expect(calls.slice(before)).toEqual(["launch"]);
@@ -137,7 +137,7 @@ describe("opening an app on any platform", () => {
         },
       }),
     };
-    const running = await openApp(owner, changing, "/habits");
+    const running = await openApp([owner], changing, "/habits");
     frames = [1, 2, 3, 3];
     const before = shown.length;
     await running.waitUntilSettled();
@@ -148,7 +148,7 @@ describe("opening an app on any platform", () => {
   it("refuses to restart or wait once closed, since the device may belong to another run", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     await running.close();
     const before = calls.length;
     await expect(running.restart()).rejects.toThrow("The app is closed.");
@@ -165,7 +165,7 @@ describe("opening an app on any platform", () => {
       if (isOpened) await closeNow();
       return {};
     };
-    const running = await openApp(owner, platform, "/habits", { launch });
+    const running = await openApp([owner], platform, "/habits", { launch });
     isOpened = true;
     closeNow = running.close;
     const before = calls.length;
@@ -176,7 +176,7 @@ describe("opening an app on any platform", () => {
   it("starts the input the first time a gesture needs it, once, and stops it on close", async () => {
     const owner = await testOwner();
     const { platform, calls } = fakePlatform();
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     expect(calls).not.toContain("startInput");
     await running.doubleTap({ x: 200, y: 400 });
     await running.pressHome();
@@ -197,7 +197,7 @@ describe("opening an app on any platform", () => {
         throw new Error("No Swift compiler");
       },
     });
-    const running = await openApp(owner, platform, "/habits");
+    const running = await openApp([owner], platform, "/habits");
     await expect(running.pressHome()).rejects.toThrow("No Swift compiler");
     await running.pressHome();
     expect(calls).toContain("home");
@@ -217,7 +217,7 @@ describe("opening an app on any platform", () => {
         return { ...fakeInput(sent), isRunning: () => state.isRunning };
       },
     };
-    const running = await openApp(owner, ending, "/habits");
+    const running = await openApp([owner], ending, "/habits");
     await running.pressHome();
     started[0]!.isRunning = false;
     await running.pressHome();
@@ -234,7 +234,7 @@ describe("opening an app on any platform", () => {
       startInput: (_owner, _device, signal) =>
         new Promise((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason))),
     };
-    const running = await openApp(owner, slow, "/habits");
+    const running = await openApp([owner], slow, "/habits");
     const pressing = expect(running.pressHome()).rejects.toThrow();
     await running.close();
     await pressing;
@@ -244,7 +244,7 @@ describe("opening an app on any platform", () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();
     const broken = { ...platform, ownDevice: () => Promise.reject(new Error("No device")) };
-    await expect(openDevice(owner, broken)).rejects.toThrow("No device");
+    await expect(openDevice([owner], broken)).rejects.toThrow("No device");
     await freeLock(owner);
   });
 });

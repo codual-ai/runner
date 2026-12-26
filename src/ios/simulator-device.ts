@@ -1,6 +1,8 @@
+import { rm } from "node:fs/promises";
 import type { Device } from "../device.js";
 import { DEFAULT_MODEL, type Owner } from "../owner.js";
 import * as simctl from "./simctl.js";
+import { readRecordedSimulator } from "./simulator-record.js";
 
 /** The runner's own simulator as a device, created the first time; screen captures pass through `cacheDir`. */
 export async function ownSimulatorDevice(
@@ -9,10 +11,11 @@ export async function ownSimulatorDevice(
     model,
     cacheDir,
     simulatorRecord,
-  }: Pick<Owner, "simulatorName" | "model" | "cacheDir" | "simulatorRecord">,
+    slot,
+  }: Pick<Owner, "simulatorName" | "model" | "cacheDir" | "simulatorRecord" | "slot">,
   signal?: AbortSignal,
 ): Promise<Device> {
-  const udid = await simctl.ownSimulator(name, model ?? DEFAULT_MODEL, simulatorRecord, signal);
+  const udid = await simctl.ownSimulator(name, model ?? DEFAULT_MODEL, simulatorRecord, signal, slot);
   return {
     id: udid,
     boot: (signal) => simctl.boot(udid, signal),
@@ -25,4 +28,14 @@ export async function ownSimulatorDevice(
     captureScreen: (signal) => simctl.captureScreen(udid, cacheDir, signal),
     shutDown: () => simctl.shutdown(udid),
   };
+}
+
+/** Deletes the simulator the runner recorded, then the record; never one it didn't record, whatever its name. */
+export async function removeSimulatorDevice(
+  { simulatorRecord }: Pick<Owner, "simulatorRecord">,
+  signal?: AbortSignal,
+): Promise<void> {
+  const udid = await readRecordedSimulator(simulatorRecord);
+  if (udid !== undefined) await simctl.deleteSimulator(udid, signal);
+  await rm(simulatorRecord, { force: true });
 }

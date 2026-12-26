@@ -7,9 +7,9 @@ small.
 ## Layout
 
 - `src`: the library. `index.ts` is the public API; `create-runner.ts` creates a runner for iOS on `runner.ts`,
-  `open-device.ts` and `lock.ts` claim the tool's device, `running-app.ts` opens an app in one call,
-  `supervisor.ts` and `supervisor-process.cjs` stop every process the runner starts, `sign-in.ts` holds the sign-in
-  checks.
+  `owner.ts` names what each of the tool's slots owns, `open-device.ts` and `lock.ts` claim a free slot's device,
+  `running-app.ts` opens an app in one call, `supervisor.ts` and `supervisor-process.cjs` stop every process the
+  runner starts, `sign-in.ts` holds the sign-in checks.
 - `src/ios`: the iOS Simulator. `simctl.ts` and `simulator-record.ts` own the tool's simulator, `find-app.ts`,
   `pick-scheme.ts` and `build.ts` build the app, `xcuitest-driver.ts` drives the UI-test helper.
 - `helper`: the UI-test helper, an Xcode project shipped inside the package and built on the user's machine.

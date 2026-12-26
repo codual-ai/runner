@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -42,13 +43,14 @@ export async function ownSimulator(
   model: string,
   recordFile: string,
   signal?: AbortSignal,
+  slot = 1,
 ): Promise<string> {
   // Every simulator, usable or not, so one by its name whose runtime is gone still makes the name ambiguous.
   const devices = await listDevices(signal);
   const recorded = await readRecordedSimulator(recordFile);
-  // Only an iPhone 16 runner had simulators before they were recorded; another model's is always its own.
+  // Only an iPhone 16 runner's first slot had simulators before they were recorded; any other is always its own.
   const earlier =
-    recorded === undefined && model === DEFAULT_MODEL
+    recorded === undefined && model === DEFAULT_MODEL && slot === 1
       ? onlyOne(devices.filter((device) => isNamed(device, name)))
       : undefined;
   const candidate = devices.find((device) => device.udid === recorded) ?? earlier;
@@ -204,7 +206,8 @@ export async function terminate(udid: string, bundleId: string): Promise<void> {
 
 /** A PNG of the simulator's screen, through a file in `folder` that is removed after. */
 export async function captureScreen(udid: string, folder: string, signal?: AbortSignal): Promise<Uint8Array> {
-  const file = path.join(folder, `capture-${process.pid}.png`);
+  // Its own file, so captures of several simulators at once don't overwrite each other.
+  const file = path.join(folder, `capture-${randomUUID()}.png`);
   try {
     await simctl(["io", udid, "screenshot", "--type=png", file], signal);
     return await readFile(file);
@@ -217,4 +220,12 @@ export async function captureScreen(udid: string, folder: string, signal?: Abort
 export async function shutdown(udid: string): Promise<void> {
   const device = (await listDevices()).find((candidate) => candidate.udid === udid);
   if (device?.state === "Booted") await simctl(["shutdown", udid]);
+}
+
+/** Deletes the runner's own simulator, shutting it down first if it is booted; one already gone is left as is. */
+export async function deleteSimulator(udid: string, signal?: AbortSignal): Promise<void> {
+  const device = (await listDevices(signal)).find((candidate) => candidate.udid === udid);
+  if (device === undefined) return;
+  if (device.state === "Booted") await simctl(["shutdown", udid], signal);
+  await simctl(["delete", udid], signal);
 }
