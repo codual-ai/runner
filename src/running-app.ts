@@ -20,7 +20,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   readonly deviceId: string;
   /** Which of the runner's devices the app runs on, from 1. */
   readonly slot: number;
-  /** The name of the device the app runs on, such as "Codual <name> iPhone · 2" for slot 2. */
+  /** The name the runner gives the device the app runs on, such as "Codual <name> iPhone · 2" for slot 2. */
   readonly deviceName: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it

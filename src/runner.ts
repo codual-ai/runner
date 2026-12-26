@@ -38,8 +38,8 @@ export interface Runner<App> {
   /** Builds the app in `folder`, launches it on the first free slot's device and holds that device until closed. */
   openApp(folder: string, options?: OpenOptions): Promise<RunningApp<App>>;
   /**
-   * Deletes the device in `slot` and its own files, so the runner uses fewer; it is made afresh if that slot is used
-   * again. Any slot can be removed, even past `slots`. Fails while a run holds it.
+   * Deletes the device in `slot`, from 2, and its own files, so the runner uses fewer; it is made afresh if that slot
+   * is used again. Any later slot can be removed, even past `slots`. Fails while a run holds it.
    */
   removeDevice(slot: number, signal?: AbortSignal): Promise<void>;
 }
@@ -57,7 +57,10 @@ export function runnerOn<App>(
     openDevice: (signal) => openDevice(slots, platform, signal),
     openSimulator: (signal) => openDevice(slots, platform, signal),
     openApp: (folder, options) => openApp(slots, platform, folder, options),
-    removeDevice: (slot, signal) =>
-      removeDevice(ownerFor(name, cacheDir, secretVariables, model, slot), platform, signal),
+    // Checked first, so a missing slot isn't taken as slot 1.
+    removeDevice: async (slot, signal) => {
+      if (typeof slot !== "number") throw new Error(`Name the slot to remove, from 2, not ${slot}.`);
+      await removeDevice(ownerFor(name, cacheDir, secretVariables, model, slot), platform, signal);
+    },
   };
 }

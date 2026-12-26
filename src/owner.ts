@@ -31,6 +31,8 @@ const NAME = /^[A-Za-z][A-Za-z0-9]*$/;
 const MODEL = /^iPhone [A-Za-z0-9 ()]+$/;
 /** The model a runner uses when none is chosen; its simulator keeps the name it had before models could be. */
 export const DEFAULT_MODEL = "iPhone 16";
+/** More devices than a Mac can run at once; a bound keeps a mistyped count from making millions. */
+export const MAX_SLOTS = 16;
 
 /**
  * What the tool `name` owns on `model` in `slot`. Names differing only in case own the same simulator, cache and
@@ -47,7 +49,7 @@ export function ownerFor(
   if (!NAME.test(name)) throw new Error(`A runner's name is letters and digits, not "${name}".`);
   if (!MODEL.test(model))
     throw new Error(`A runner's model is an iPhone, such as "iPhone 17 Pro", not "${model}".`);
-  checkWholeFromOne(slot, "slot");
+  checkSlotNumber(slot, "slot");
   const caches = path.join(homedir(), "Library", "Caches");
   const isDefault = model === DEFAULT_MODEL;
   const key = name.toLowerCase();
@@ -67,7 +69,8 @@ export function ownerFor(
       `${withSlotKey(simulatorKey, slot)}.json`,
     ),
     slot,
-    slotDir: slot === 1 ? toolCache : path.join(toolCache, "slots", String(slot)),
+    // Named after the tool too, since tools may share a cache folder.
+    slotDir: slot === 1 ? toolCache : path.join(toolCache, "slots", withSlotKey(key, slot)),
   };
 }
 
@@ -79,16 +82,16 @@ export function slotsFor(
   model = DEFAULT_MODEL,
   count = 1,
 ): Slots {
-  checkWholeFromOne(count, "number of slots");
+  checkSlotNumber(count, "number of slots");
   const others = Array.from({ length: count - 1 }, (_, index) =>
     ownerFor(name, cacheDir, secretVariables, model, index + 2),
   );
   return [ownerFor(name, cacheDir, secretVariables, model), ...others];
 }
 
-function checkWholeFromOne(value: number, what: string): void {
-  if (!Number.isInteger(value) || value < 1)
-    throw new Error(`A runner's ${what} is a whole number from 1, not ${value}.`);
+function checkSlotNumber(value: number, what: string): void {
+  if (!Number.isInteger(value) || value < 1 || value > MAX_SLOTS)
+    throw new Error(`A runner's ${what} is a whole number from 1 to ${MAX_SLOTS}, not ${value}.`);
 }
 
 const wordsOf = (model: string) =>
@@ -100,5 +103,8 @@ const wordsOf = (model: string) =>
 /** Slot 1 keeps the name it always had; slot 2 on adds its number, such as "Codual Desktop iPhone · 2". */
 const withSlotName = (name: string, slot: number) => (slot === 1 ? name : `${name} · ${slot}`);
 
-/** Slot 1 keeps the file it always had; slot 2 on adds its number, such as "desktop-slot-2". */
-const withSlotKey = (key: string, slot: number) => (slot === 1 ? key : `${key}-slot-${slot}`);
+/**
+ * Slot 1 keeps the file it always had; slot 2 on adds its number, such as "desktop.slot-2". A key never has a dot, so
+ * no model's key can look like another's slot.
+ */
+const withSlotKey = (key: string, slot: number) => (slot === 1 ? key : `${key}.slot-${slot}`);

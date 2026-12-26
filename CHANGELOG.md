@@ -13,8 +13,8 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
   for the next run. Slot 2 on are named like the first plus their number, such as `Codual <name> iPhone · 2`;
   `slot` and `deviceName` on an open app or device say which one it got. Without `slots`, a runner keeps its one
   device, its names and its files as before.
-- `runner.removeDevice(slot)` deletes a slot's device and its files, for a tool that needs fewer; it refuses while a
-  run holds that slot.
+- `runner.removeDevice(slot)` deletes a later slot's device and its files, for a tool that needs fewer; it refuses
+  while a run holds that slot, and for slot 1. A runner has at most 16 slots.
 
 ## 0.10.2 - 2026-12-26
 

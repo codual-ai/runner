@@ -14,7 +14,7 @@ export interface OpenedDevice<App> {
   id: string;
   /** Which of the runner's devices this is, from 1. */
   slot: number;
-  /** The device's name, such as "Codual <name> iPhone", or "Codual <name> iPhone · 2" for slot 2. */
+  /** The name the runner gives the device, such as "Codual <name> iPhone", or "Codual <name> iPhone · 2" for slot 2. */
   deviceName: string;
   /** Builds the app for the device, into the runner's cache so the next build is incremental. */
   build(app: App, signal?: AbortSignal): Promise<BuiltApp>;
@@ -76,17 +76,21 @@ export async function claimDevice<App>(
   return { ...device, owner, release };
 }
 
-/** Deletes the owner's device and its slot's own files, so its next use starts afresh; fails while a run holds it. */
+/**
+ * Deletes a later slot's device and its own files, so its next use starts afresh; fails while a run holds it. Slot 1
+ * is never removed: without its record, the next run could take a simulator made by hand with its name.
+ */
 export async function removeDevice<App>(
   owner: Owner,
   platform: Platform<App>,
   signal?: AbortSignal,
 ): Promise<void> {
+  if (owner.slot === 1)
+    throw new Error("Slot 1 is the runner's own device and can't be removed; remove slot 2 on.");
   const release = await lockSimulator(owner.lockFile, owner.name);
   try {
     await platform.removeDevice(owner, signal);
-    // Slot 1's own folder is the whole cache, which every slot's builds share.
-    if (owner.slot > 1) await rm(owner.slotDir, { recursive: true, force: true });
+    await rm(owner.slotDir, { recursive: true, force: true });
   } finally {
     await release();
   }

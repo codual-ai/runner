@@ -55,12 +55,12 @@ describe("ownerFor", () => {
   it("gives each later slot its own device, lock, record and folder, sharing the tool's builds", () => {
     const owner = ownerFor("Desktop", "/cache", [], "iPhone 17 Pro", 2);
     expect(owner.simulatorName).toBe("Codual Desktop iPhone 17 Pro · 2");
-    expect(owner.lockFile).toBe(path.join(runnerCaches(), "locks", "desktop-slot-2.lock"));
+    expect(owner.lockFile).toBe(path.join(runnerCaches(), "locks", "desktop.slot-2.lock"));
     expect(owner.simulatorRecord).toBe(
-      path.join(runnerCaches(), "simulators", "desktop-iphone-17-pro-slot-2.json"),
+      path.join(runnerCaches(), "simulators", "desktop-iphone-17-pro.slot-2.json"),
     );
     expect(owner.cacheDir).toBe("/cache");
-    expect(owner.slotDir).toBe(path.join("/cache", "slots", "2"));
+    expect(owner.slotDir).toBe(path.join("/cache", "slots", "desktop.slot-2"));
     expect(ownerFor("Desktop", "/cache", [], "iPhone 16", 3).simulatorName).toBe("Codual Desktop iPhone · 3");
   });
 
@@ -74,13 +74,20 @@ describe("ownerFor", () => {
     ]);
   });
 
-  it("takes only whole slot numbers from 1", () => {
+  it("never gives a later slot the record or folder another model or tool has", () => {
+    const slot2 = ownerFor("Test", "/cache", [], "iPhone 17 Pro", 2);
+    const lookalike = ownerFor("Test", "/cache", [], "iPhone 17 Pro slot 2");
+    expect(slot2.simulatorRecord).not.toBe(lookalike.simulatorRecord);
+    expect(slot2.slotDir).not.toBe(ownerFor("Other", "/cache", [], undefined, 2).slotDir);
+  });
+
+  it("takes only whole slot numbers from 1 to 16", () => {
     expect(() => ownerFor("Desktop", "/cache", [], undefined, 0)).toThrow(
-      "A runner's slot is a whole number from 1, not 0.",
+      "A runner's slot is a whole number from 1 to 16, not 0.",
     );
     expect(() => ownerFor("Desktop", "/cache", [], undefined, 1.5)).toThrow();
-    expect(() => slotsFor("Desktop", "/cache", [], undefined, 0)).toThrow(
-      "A runner's number of slots is a whole number from 1, not 0.",
+    expect(() => slotsFor("Desktop", "/cache", [], undefined, 17)).toThrow(
+      "A runner's number of slots is a whole number from 1 to 16, not 17.",
     );
   });
 });
