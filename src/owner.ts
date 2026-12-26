@@ -34,8 +34,8 @@ export const DEFAULT_MODEL = "iPhone 16";
 
 /**
  * What the tool `name` owns on `model` in `slot`. Names differing only in case own the same simulator, cache and
- * lock. Each model is its own simulator; all share the tool's build cache, and each slot's lock, so switching models
- * reuses builds. Each slot is its own simulator and lock, so several runs can go at once.
+ * lock. Each model is its own simulator; models share the tool's build cache and each slot's lock, so switching
+ * models reuses builds. Each slot is its own simulator, lock and helper folder, so several runs can go at once.
  */
 export function ownerFor(
   name: string,
@@ -47,7 +47,7 @@ export function ownerFor(
   if (!NAME.test(name)) throw new Error(`A runner's name is letters and digits, not "${name}".`);
   if (!MODEL.test(model))
     throw new Error(`A runner's model is an iPhone, such as "iPhone 17 Pro", not "${model}".`);
-  checkSlotCount(slot, "slot");
+  checkWholeFromOne(slot, "slot");
   const caches = path.join(homedir(), "Library", "Caches");
   const isDefault = model === DEFAULT_MODEL;
   const key = name.toLowerCase();
@@ -79,14 +79,14 @@ export function slotsFor(
   model = DEFAULT_MODEL,
   count = 1,
 ): Slots {
-  checkSlotCount(count, "number of slots");
+  checkWholeFromOne(count, "number of slots");
   const others = Array.from({ length: count - 1 }, (_, index) =>
     ownerFor(name, cacheDir, secretVariables, model, index + 2),
   );
   return [ownerFor(name, cacheDir, secretVariables, model), ...others];
 }
 
-function checkSlotCount(value: number, what: string): void {
+function checkWholeFromOne(value: number, what: string): void {
   if (!Number.isInteger(value) || value < 1)
     throw new Error(`A runner's ${what} is a whole number from 1, not ${value}.`);
 }

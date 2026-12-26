@@ -22,7 +22,7 @@ export interface RunnerOptions {
 
 /** Builds apps and runs them on one tool's own devices. */
 export interface Runner<App> {
-  /** The first slot's device, the only one with one slot, such as "Codual <name> iPhone". */
+  /** The name of slot 1's device, such as "Codual <name> iPhone"; an open app or device names the one it got. */
   deviceName: string;
   /** @deprecated Use `deviceName`. */
   simulatorName: string;
