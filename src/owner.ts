@@ -32,7 +32,7 @@ const MODEL = /^iPhone [A-Za-z0-9 ()]+$/;
 /** The model a runner uses when none is chosen; its simulator keeps the name it had before models could be. */
 export const DEFAULT_MODEL = "iPhone 16";
 /** More devices than a Mac can run at once; a bound keeps a mistyped count from making millions. */
-export const MAX_SLOTS = 16;
+const MAX_SLOTS = 16;
 
 /**
  * What the tool `name` owns on `model` in `slot`. Names differing only in case own the same simulator, cache and

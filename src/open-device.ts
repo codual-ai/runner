@@ -87,13 +87,18 @@ export async function removeDevice<App>(
 ): Promise<void> {
   if (owner.slot === 1)
     throw new Error("Slot 1 is the runner's own device and can't be removed; remove slot 2 on.");
+  signal?.throwIfAborted();
   const release = await lockSimulator(owner.lockFile, owner.name);
   try {
     await platform.removeDevice(owner, signal);
+    signal?.throwIfAborted();
     await rm(owner.slotDir, { recursive: true, force: true });
-  } finally {
-    await release();
+  } catch (error) {
+    // Why removing failed says more than a release that failed after it.
+    await release().catch(() => undefined);
+    throw error;
   }
+  await release();
 }
 
 /** Writes a PNG of the screen to `file`, once two captures in a row match (or after 5 s of change). */

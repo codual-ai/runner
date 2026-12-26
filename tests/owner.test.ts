@@ -74,7 +74,7 @@ describe("ownerFor", () => {
     ]);
   });
 
-  it("never gives a later slot the record or folder another model or tool has", () => {
+  it("never gives a later slot the record of a model named like it, nor another tool's folder", () => {
     const slot2 = ownerFor("Test", "/cache", [], "iPhone 17 Pro", 2);
     const lookalike = ownerFor("Test", "/cache", [], "iPhone 17 Pro slot 2");
     expect(slot2.simulatorRecord).not.toBe(lookalike.simulatorRecord);

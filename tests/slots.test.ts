@@ -68,4 +68,12 @@ describe("a runner with several slots", () => {
     await expect(untold()).rejects.toThrow("Name the slot to remove, from 2, not undefined.");
     expect(calls).not.toContain("removeDevice");
   });
+
+  it("removes nothing once stopped", async () => {
+    const { runner, calls, cacheDir } = await slotRunner(2);
+    await mkdir(path.join(cacheDir, "slots", "test.slot-2"), { recursive: true });
+    await expect(runner.removeDevice(2, AbortSignal.abort())).rejects.toThrow();
+    expect(calls).not.toContain("removeDevice");
+    expect(await readdir(path.join(cacheDir, "slots"))).toEqual(["test.slot-2"]);
+  });
 });
