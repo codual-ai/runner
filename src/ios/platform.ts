@@ -11,7 +11,7 @@ export const iosPlatform: Platform<IosApp> = {
   ownDevice: (owner, signal) => ownSimulatorDevice(owner, signal),
   removeDevice: (owner, signal) => removeSimulatorDevice(owner, signal),
   // Each slot builds its own helper, since a build clears the one before it, which a running helper still uses.
-  prepareDriver: (owner, signal) => prepareXcuitestDriver(owner.slotDir, signal),
+  prepareDriver: (owner, signal) => prepareXcuitestDriver(owner.slotDir, owner.quietWaitMs, signal),
   startInput: async (owner, device, signal) =>
     startInputProgram(await buildInputProgram(owner.cacheDir, signal), device.id, signal),
 };

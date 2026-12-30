@@ -90,5 +90,6 @@ export async function testOwner(): Promise<Owner> {
     simulatorRecord: path.join(cacheDir, "simulator.json"),
     slot: 1,
     slotDir: cacheDir,
+    quietWaitMs: 2_000,
   };
 }
