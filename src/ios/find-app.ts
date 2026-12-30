@@ -23,7 +23,7 @@ const listSchema = z.union([
 ]);
 
 // Where cross-platform apps keep their iOS app.
-const DEFAULT_PROJECT_FOLDER = "ios";
+export const DEFAULT_PROJECT_FOLDER = "ios";
 
 /**
  * Finds the app in `folder`: its one workspace (or else its one project), and the scheme that builds its phone app.
@@ -70,7 +70,7 @@ async function listSchemes(container: SchemeContainer, shared: string | undefine
 }
 
 /** The project folder's path; fails when it isn't a folder inside `folder`. */
-function projectFolderIn(folder: string, projectFolder: string): string {
+export function projectFolderIn(folder: string, projectFolder: string): string {
   const inside = path.resolve(folder, projectFolder);
   const relative = path.relative(path.resolve(folder), inside);
   if (relative === "" || relative.split(path.sep)[0] === ".." || path.isAbsolute(relative))
