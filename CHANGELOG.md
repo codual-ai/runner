@@ -4,6 +4,19 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `createRunner({ name, quietWaitMs })` sets how long the screen driver waits for the app to go quiet before and
+  after each tap, swipe or typing: 2000 ms by default, from 500 to 60000. The `Owner` type has a new
+  `quietWaitMs` field.
+
+### Fixed
+
+- A tap, swipe or typing on a screen that never goes quiet, such as one that keeps loading or moving, returns in
+  about 4 seconds instead of about a minute.
+
 ## 0.11.0 - 2026-12-27
 
 ### Added
