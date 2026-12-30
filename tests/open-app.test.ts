@@ -37,6 +37,51 @@ describe("opening an app on any platform", () => {
     expect(looked).toEqual([{ projectFolder: "iosApp" }]);
   });
 
+  it("passes the code's stamp to building the app", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const given: unknown[] = [];
+    const recording: typeof platform = {
+      ...platform,
+      builder: (builderOwner) => ({
+        find: async (folder, _signal, options) => {
+          given.push(options);
+          return { folder };
+        },
+        build: async (app, signal, options) => {
+          given.push(options);
+          return platform.builder(builderOwner).build(app, signal, options);
+        },
+      }),
+    };
+    const options = { projectFolder: "iosApp", sourceStamp: "code-1" };
+    await (await openApp([owner], recording, "/habits", options)).close();
+    expect(given).toEqual([{ projectFolder: "iosApp" }, { sourceStamp: "code-1" }]);
+  });
+
+  it("takes no launch picture when asked not to", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    let captures = 0;
+    const counting: typeof platform = {
+      ...platform,
+      ownDevice: async (...args) => ({
+        ...(await platform.ownDevice(...args)),
+        captureScreen: async () => {
+          captures += 1;
+          return new Uint8Array([1]);
+        },
+      }),
+    };
+    const running = await openApp([owner], counting, "/habits", { captureLaunchScreen: false });
+    await running.close();
+    expect(running.launchScreenshot).toBeUndefined();
+    expect(captures).toBe(0);
+    const withPicture = await openApp([owner], counting, "/habits");
+    await withPicture.close();
+    expect(captures).toBe(1);
+  });
+
   it("says which device the app runs on", async () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { FindOptions } from "../app-builder.js";
 import { hasCode } from "../has-code.js";
 import { runTool } from "../run-tool.js";
+import { packagesArgs, sharedPackagesFolder, withPackagesIn } from "./packages.js";
 import { pickScheme, type SchemeContainer, simulatorCheck } from "./pick-scheme.js";
 
 /** An iOS app's Xcode container and the scheme that builds it. */
@@ -11,6 +12,8 @@ export interface IosApp {
   folder: string;
   container: SchemeContainer;
   scheme: string;
+  /** Where its Swift packages are kept, when shared rather than in its build folder. */
+  packagesDir?: string | undefined;
 }
 
 const LIST_TIMEOUT_MS = 120_000;
@@ -20,35 +23,54 @@ const listSchema = z.union([
 ]);
 
 // Where cross-platform apps keep their iOS app.
-const DEFAULT_PROJECT_FOLDER = "ios";
+export const DEFAULT_PROJECT_FOLDER = "ios";
 
 /**
  * Finds the app in `folder`: its one workspace (or else its one project), and the scheme that builds its phone app.
  * When `folder` has neither, looks in its project folder, `ios` unless given; `folder` stays the app's. Fails for a
  * project folder outside `folder`. Xcode reads the schemes' build settings with `environment`, or with this process's
- * own.
+ * own. Given `packagesRoot`, an app that pins its Swift packages keeps them in a folder there shared with every app
+ * pinning the same versions.
  */
 export async function findApp(
   folder: string,
   signal?: AbortSignal,
   { projectFolder = DEFAULT_PROJECT_FOLDER }: FindOptions = {},
   environment: NodeJS.ProcessEnv = process.env,
+  packagesRoot?: string,
 ): Promise<IosApp> {
   const container = await findContainer(folder, projectFolderIn(folder, projectFolder));
-  const listed = listSchema.parse(
-    JSON.parse(await runTool("xcodebuild", listArgs(container), LIST_TIMEOUT_MS, signal)),
-  );
+  const shared = packagesRoot === undefined ? undefined : await sharedPackagesFolder(packagesRoot, container);
+  const { packages, listText } = await listSchemes(container, shared, signal);
+  const listed = listSchema.parse(JSON.parse(listText));
   const schemes = "project" in listed ? listed.project.schemes : listed.workspace.schemes;
   const scheme = await pickScheme(
     schemes,
     path.parse(container.path).name,
-    simulatorCheck(container, environment, signal),
+    simulatorCheck(container, environment, signal, packagesArgs(packages)),
   );
-  return { folder, container, scheme };
+  return { folder, container, scheme, packagesDir: packages };
+}
+
+/**
+ * The container's schemes, listed with its packages checked out in `shared` when given. When that fails, such as for
+ * pins that don't match a package just added, the packages stay in the build folder.
+ */
+async function listSchemes(container: SchemeContainer, shared: string | undefined, signal?: AbortSignal) {
+  const list = (packages: string | undefined) =>
+    runTool("xcodebuild", [...listArgs(container), ...packagesArgs(packages)], LIST_TIMEOUT_MS, signal);
+  if (shared === undefined) return { packages: undefined, listText: await list(undefined) };
+  try {
+    return { packages: shared, listText: await withPackagesIn(shared, () => list(shared), signal) };
+  } catch {
+    // Any other failure, such as no network, fails again here and says why.
+    signal?.throwIfAborted();
+    return { packages: undefined, listText: await list(undefined) };
+  }
 }
 
 /** The project folder's path; fails when it isn't a folder inside `folder`. */
-function projectFolderIn(folder: string, projectFolder: string): string {
+export function projectFolderIn(folder: string, projectFolder: string): string {
   const inside = path.resolve(folder, projectFolder);
   const relative = path.relative(path.resolve(folder), inside);
   if (relative === "" || relative.split(path.sep)[0] === ".." || path.isAbsolute(relative))

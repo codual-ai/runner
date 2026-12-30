@@ -63,6 +63,17 @@ export async function fakeTools(replies: readonly FakeReply[]): Promise<() => Pr
   };
 }
 
+/** `xcodebuild` listing one scheme, Habits, that builds a phone app. */
+export const SCHEME_REPLIES: readonly FakeReply[] = [
+  { call: ["xcodebuild", "-list"], stdout: JSON.stringify({ project: { schemes: ["Habits"] } }) },
+  {
+    call: ["xcodebuild", "-showBuildSettings"],
+    stdout: JSON.stringify([
+      { buildSettings: { WRAPPER_EXTENSION: "app", SUPPORTED_PLATFORMS: "iphoneos iphonesimulator" } },
+    ]),
+  },
+];
+
 /** The runner's own simulator in tests, as `simctl list devices` shows it. */
 export const TEST_SIMULATOR = {
   udid: "MINE",

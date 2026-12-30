@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { hasCode } from "./has-code.js";
 import type { Owner, Slots } from "./owner.js";
 
 const PID = /^\d+$/;
+const LOCK_POLL_MS = 250;
 const RECLAIM_SUFFIX = ".reclaim";
 export const busyMessage = (toolName: string) =>
   `Another ${toolName} run is using the simulator. Let it finish, then try again.`;
@@ -26,6 +28,16 @@ export async function lockFreeSlot(slots: Slots): Promise<{ owner: Owner; releas
   }
   const [{ name }] = slots;
   throw new Error(slots.length === 1 ? busyMessage(name) : allSlotsBusyMessage(name, slots.length));
+}
+
+/** Takes the lock file, waiting while another run or call holds it. Returns the release. */
+export async function waitForLock(lockFile: string, signal?: AbortSignal): Promise<() => Promise<void>> {
+  for (;;) {
+    signal?.throwIfAborted();
+    const release = await tryLock(lockFile);
+    if (release !== undefined) return release;
+    await delay(LOCK_POLL_MS, undefined, signal === undefined ? {} : { signal });
+  }
 }
 
 /** Takes the lock file unless a live process holds it, reclaiming one a dead process left. Returns the release. */

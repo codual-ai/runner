@@ -1,6 +1,6 @@
 import { rm, writeFile } from "node:fs/promises";
 import type { BuiltApp } from "./app-builder.js";
-import type { Device, LaunchOptions } from "./device.js";
+import type { Device, InstallableApp, LaunchOptions } from "./device.js";
 import { lockFreeSlot, lockSimulator } from "./lock.js";
 import type { Owner, Slots } from "./owner.js";
 import type { Platform } from "./platform.js";
@@ -22,7 +22,8 @@ export interface OpenedDevice<App> {
   boot(signal?: AbortSignal): Promise<void>;
   /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
-  install(app: Pick<BuiltApp, "appPath">, signal?: AbortSignal): Promise<void>;
+  /** Installs over the copy already there; skips an app the same as that copy. */
+  install(app: InstallableApp, signal?: AbortSignal): Promise<void>;
   /**
    * Launches the app, quitting a copy already running, and passes on each line it prints to stdout or stderr until
    * it exits or is stopped. On iOS, simctl's first line names the app's process. `options` adds arguments and

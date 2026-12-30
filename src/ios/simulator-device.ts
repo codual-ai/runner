@@ -16,17 +16,30 @@ export async function ownSimulatorDevice(
   signal?: AbortSignal,
 ): Promise<Device> {
   const udid = await simctl.ownSimulator(name, model ?? DEFAULT_MODEL, simulatorRecord, signal, slot);
+  // Fixed while the app installs and launches; every screen capture waits for it. One that can't be fixed only
+  // shows the real time and battery.
+  let statusBarFixed = Promise.resolve();
   return {
     id: udid,
-    boot: (signal) => simctl.boot(udid, signal),
+    async boot(signal) {
+      await simctl.boot(udid, signal);
+      const fixing = simctl.fixStatusBar(udid, signal).catch(() => undefined);
+      statusBarFixed = Promise.all([statusBarFixed, fixing]).then(() => undefined);
+    },
     show: (signal) => simctl.show(udid, signal),
     install: (app, signal) => simctl.install(udid, app, signal),
     launch: (appId, options, signal) => simctl.launch(udid, appId, signal, options),
     launchWithOutput: (appId, onLine, options) => simctl.launchWithOutput(udid, appId, onLine, options),
     sendToBackground: (signal) => simctl.sendToBackground(udid, signal),
     terminate: (appId) => simctl.terminate(udid, appId),
-    captureScreen: (signal) => simctl.captureScreen(udid, cacheDir, signal),
-    shutDown: () => simctl.shutdown(udid),
+    async captureScreen(signal) {
+      await statusBarFixed;
+      return simctl.captureScreen(udid, cacheDir, signal);
+    },
+    async shutDown() {
+      await statusBarFixed;
+      await simctl.shutdown(udid);
+    },
   };
 }
 

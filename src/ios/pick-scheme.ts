@@ -62,11 +62,13 @@ async function filterInOrder(schemes: readonly string[], check: SimulatorCheck):
 /**
  * Checks a scheme by its build settings: it builds one app, and the first app or app extension it builds, the one
  * it's for, is that app, made for phones and the simulator. An extension's scheme lists its host app after it.
+ * `packagesArgs` say where its Swift packages are, so reading the settings doesn't check them out elsewhere.
  */
 export function simulatorCheck(
   { kind, path }: SchemeContainer,
   environment: NodeJS.ProcessEnv,
   signal?: AbortSignal,
+  packagesArgs: readonly string[] = [],
 ): SimulatorCheck {
   return async (scheme) => {
     const args = [
@@ -78,6 +80,7 @@ export function simulatorCheck(
       path,
       "-configuration",
       "Debug",
+      ...packagesArgs,
     ];
     const text = await runTool("xcodebuild", args, SETTINGS_TIMEOUT_MS, signal, environment);
     const targets = settingsSchema.parse(JSON.parse(text)).map((target) => target.buildSettings);

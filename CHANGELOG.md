@@ -11,6 +11,16 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 - `createRunner({ name, quietWaitMs })` sets how long the screen driver waits for the app to go quiet before and
   after each tap, swipe or typing: 2000 ms by default, from 500 to 60000. The `Owner` type has a new
   `quietWaitMs` field.
+- `openApp(folder, { sourceStamp })` uses the last good build's app again when it had the same stamp and the app is
+  untouched since.
+- `openApp(folder, { captureLaunchScreen: false })` skips the picture taken right after launch.
+
+### Changed
+
+- An app the same as the one installed isn't installed again.
+- Apps that pin their Swift packages share one checkout of each set of versions in the cache.
+- The app and scheme found in a folder are remembered until its projects change.
+- Booting no longer waits for the status bar to be fixed.
 
 ### Fixed
 
