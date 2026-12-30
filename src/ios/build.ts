@@ -1,17 +1,20 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
-import type { BuiltApp } from "../app-builder.js";
+import type { BuildOptions, BuiltApp } from "../app-builder.js";
 import { environmentWithout } from "../environment.js";
+import { waitForLock } from "../lock.js";
 import type { Owner } from "../owner.js";
 import { runTool } from "../run-tool.js";
 import type { IosApp } from "./find-app.js";
+import { forgetLastBuild, recordLastBuild, reusableBuild } from "./last-build.js";
 
 export const SIMULATOR_DESTINATION = "generic/platform=iOS Simulator";
 
 const BUILD_TIMEOUT_MS = 30 * 60_000;
 const SETTINGS_TIMEOUT_MS = 120_000;
 const FOLDER_DIGEST_LENGTH = 12;
+const BUILD_LOCK_FILE = "codual-build.lock";
 
 const settingsSchema = z.array(
   z.object({
@@ -26,15 +29,34 @@ const settingsSchema = z.array(
 
 /**
  * Builds the app for the simulator into its own folder in the owner's cache, kept so the next build is incremental.
- * Its build scripts see this process's environment, apart from the owner's secret variables.
+ * Its build scripts see this process's environment, apart from the owner's secret variables. With `sourceStamp`, the
+ * last good build's app is used again when it had the same stamp and arguments and is untouched since.
  */
 export async function build(
   app: IosApp,
   { cacheDir, secretVariables }: Pick<Owner, "cacheDir" | "secretVariables">,
   signal?: AbortSignal,
+  { sourceStamp }: BuildOptions = {},
 ): Promise<BuiltApp> {
-  const target = targetArgs(app, derivedDataFor(cacheDir, app.folder));
-  const environment = environmentWithout(secretVariables);
+  const derivedData = derivedDataFor(cacheDir, app.folder);
+  const target = targetArgs(app, derivedData);
+  const key = sourceStamp === undefined ? undefined : { sourceStamp, buildArgs: target };
+  // One build at a time in a folder, so a record never describes another build's app.
+  const release = await waitForLock(path.join(derivedData, BUILD_LOCK_FILE), signal);
+  try {
+    const reused = key === undefined ? undefined : await reusableBuild(derivedData, key);
+    if (reused !== undefined) return reused;
+    await forgetLastBuild(derivedData);
+    const built = await buildAndRead(target, environmentWithout(secretVariables), signal);
+    if (key !== undefined) await recordLastBuild(derivedData, key, built);
+    return built;
+  } finally {
+    await release();
+  }
+}
+
+/** Builds `target`, then reads where the build put the app. */
+async function buildAndRead(target: string[], environment: NodeJS.ProcessEnv, signal?: AbortSignal) {
   await runTool("xcodebuild", ["build", ...target, "-quiet"], BUILD_TIMEOUT_MS, signal, environment);
   const settingsText = await runTool(
     "xcodebuild",

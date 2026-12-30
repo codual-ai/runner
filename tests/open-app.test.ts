@@ -37,6 +37,28 @@ describe("opening an app on any platform", () => {
     expect(looked).toEqual([{ projectFolder: "iosApp" }]);
   });
 
+  it("passes the code's stamp to building the app", async () => {
+    const owner = await testOwner();
+    const { platform } = fakePlatform();
+    const given: unknown[] = [];
+    const recording: typeof platform = {
+      ...platform,
+      builder: (builderOwner) => ({
+        find: async (folder, _signal, options) => {
+          given.push(options);
+          return { folder };
+        },
+        build: async (app, signal, options) => {
+          given.push(options);
+          return platform.builder(builderOwner).build(app, signal, options);
+        },
+      }),
+    };
+    const options = { projectFolder: "iosApp", sourceStamp: "code-1" };
+    await (await openApp([owner], recording, "/habits", options)).close();
+    expect(given).toEqual([{ projectFolder: "iosApp" }, { sourceStamp: "code-1" }]);
+  });
+
   it("says which device the app runs on", async () => {
     const owner = await testOwner();
     const { platform } = fakePlatform();

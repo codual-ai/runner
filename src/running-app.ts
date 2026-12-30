@@ -1,4 +1,4 @@
-import type { BuiltApp, FindOptions } from "./app-builder.js";
+import type { BuildOptions, BuiltApp, FindOptions } from "./app-builder.js";
 import type { LaunchOptions } from "./device.js";
 import type { DeviceInput } from "./device-input.js";
 import { type Gestures, gesturesOn } from "./gestures.js";
@@ -44,7 +44,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   close(): Promise<void>;
 }
 
-export interface OpenOptions extends FindOptions {
+export interface OpenOptions extends FindOptions, BuildOptions {
   /** Stops whatever step is running; the simulator is then shut down. */
   signal?: AbortSignal;
   /** What the app is launched with. A function is called as the app is launched, so what it makes is fresh. */
@@ -58,7 +58,7 @@ export async function openApp<App>(
   slots: Slots,
   platform: Platform<App>,
   folder: string,
-  { signal, launch: launchOptions, projectFolder }: OpenOptions = {},
+  { signal, launch: launchOptions, projectFolder, sourceStamp }: OpenOptions = {},
 ): Promise<RunningApp<App>> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing. Every slot shares the builds.
   const builder = platform.builder(slots[0]);
@@ -98,7 +98,7 @@ export async function openApp<App>(
   });
   try {
     const [built, prepared] = await bothBuilt(
-      builder.build(app, signal),
+      builder.build(app, signal, { sourceStamp }),
       platform.prepareDriver(owner, signal),
     );
     await device.boot(signal);

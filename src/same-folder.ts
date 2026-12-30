@@ -58,7 +58,8 @@ async function isSameEntry(first: string, second: string, kind: Entry["kind"]): 
 
 async function isSameFile(first: string, second: string): Promise<boolean> {
   const [firstStat, secondStat] = await Promise.all([lstat(first), lstat(second)]);
-  if (firstStat.size !== secondStat.size || whoCanRun(firstStat.mode) !== whoCanRun(secondStat.mode)) return false;
+  if (firstStat.size !== secondStat.size || whoCanRun(firstStat.mode) !== whoCanRun(secondStat.mode))
+    return false;
   const firstFile = await open(first);
   try {
     const secondFile = await open(second);

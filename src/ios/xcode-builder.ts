@@ -9,6 +9,6 @@ export function xcodeBuilder(owner: Pick<Owner, "cacheDir" | "secretVariables">)
   return {
     find: (folder, signal, options) =>
       findApp(folder, signal, options, environmentWithout(owner.secretVariables)),
-    build: (app, signal) => build(app, owner, signal),
+    build: (app, signal, options) => build(app, owner, signal, options),
   };
 }
