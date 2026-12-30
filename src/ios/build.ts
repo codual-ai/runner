@@ -8,6 +8,7 @@ import type { Owner } from "../owner.js";
 import { runTool } from "../run-tool.js";
 import type { IosApp } from "./find-app.js";
 import { forgetLastBuild, recordLastBuild, reusableBuild } from "./last-build.js";
+import { packagesArgs } from "./packages.js";
 
 export const SIMULATOR_DESTINATION = "generic/platform=iOS Simulator";
 
@@ -80,6 +81,7 @@ export function targetArgs(app: IosApp, derivedData: string): string[] {
     SIMULATOR_DESTINATION,
     "-derivedDataPath",
     derivedData,
+    ...packagesArgs(app.packagesDir),
   ];
 }
 
