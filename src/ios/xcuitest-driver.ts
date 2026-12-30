@@ -46,12 +46,19 @@ type Request =
   | { command: "type"; text: string }
   | { command: "stop" };
 
-/** Builds the UI-test runner into `cacheDir`, ready to start against each launched app on a simulator. */
-export async function prepareXcuitestDriver(cacheDir: string, signal?: AbortSignal): Promise<PreparedDriver> {
+/**
+ * Builds the UI-test runner into `cacheDir`, ready to start against each launched app on a simulator, waiting up to
+ * `quietWaitMs` for the app to go quiet before and after each action.
+ */
+export async function prepareXcuitestDriver(
+  cacheDir: string,
+  quietWaitMs: number,
+  signal?: AbortSignal,
+): Promise<PreparedDriver> {
   const testPlan = await buildHelper(cacheDir, signal);
   return {
     start: (device, appId, signal) =>
-      startHelper({ cacheDir, testPlan, udid: device.id, bundleId: appId }, signal),
+      startHelper({ cacheDir, testPlan, udid: device.id, bundleId: appId, quietWaitMs }, signal),
   };
 }
 
@@ -94,6 +101,8 @@ export interface HelperOptions {
   testPlan: string;
   udid: string;
   bundleId: string;
+  /** How long the helper waits for the app to go quiet before and after each action, in milliseconds. */
+  quietWaitMs: number;
   /** How long to wait before starting the helper again on a busy simulator; 10 s unless a test needs it shorter. */
   busyWaitMs?: number;
 }
@@ -162,7 +171,7 @@ async function openSession(options: HelperOptions, signal: AbortSignal | undefin
   await mkdir(options.cacheDir, { recursive: true });
   const folder = await mkdtemp(path.join(options.cacheDir, "helper-session-"));
   const runner = await spawnRunner(folder, options);
-  const channel = openChannel(folder, runner, signal);
+  const channel = openChannel(folder, runner, options.quietWaitMs, signal);
   return {
     channel,
     async close() {
@@ -187,7 +196,12 @@ interface Channel {
   post(request: Request): Promise<void>;
 }
 
-function openChannel(folder: string, runner: ChildProcess, signal: AbortSignal | undefined): Channel {
+function openChannel(
+  folder: string,
+  runner: ChildProcess,
+  quietWaitMs: number,
+  signal: AbortSignal | undefined,
+): Channel {
   let lastId = 0;
   let previous: Promise<unknown> = Promise.resolve();
   // Each request waits for the one before it, whether that one succeeded or not.
@@ -201,7 +215,9 @@ function openChannel(folder: string, runner: ChildProcess, signal: AbortSignal |
     await writeRequest(folder, lastId, request);
   };
   const exchange = async (request: Request) => {
-    const timeoutMs = lastId === 0 ? FIRST_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    // The helper may wait for the app to go quiet before and after an action; a read doesn't wait.
+    const allowanceMs = request.command === "describe" ? 0 : 2 * quietWaitMs;
+    const timeoutMs = (lastId === 0 ? FIRST_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS) + allowanceMs;
     await post(request);
     const response = await awaitResponse(folder, runner, { id: lastId, timeoutMs, signal });
     if (response.error !== undefined) {
@@ -217,7 +233,7 @@ function openChannel(folder: string, runner: ChildProcess, signal: AbortSignal |
 
 async function spawnRunner(
   folder: string,
-  { cacheDir, testPlan, udid, bundleId }: HelperOptions,
+  { cacheDir, testPlan, udid, bundleId, quietWaitMs }: HelperOptions,
 ): Promise<ChildProcess> {
   const log = await open(path.join(folder, "helper.log"), "w");
   const args = ["test-without-building", "-xctestrun", testPlan, "-destination", `id=${udid}`];
@@ -227,6 +243,7 @@ async function spawnRunner(
     TEST_RUNNER_CODUAL_RUNNER_HELPER_DIR: folder,
     TEST_RUNNER_CODUAL_RUNNER_BUNDLE_ID: bundleId,
     TEST_RUNNER_CODUAL_RUNNER_PARENT_PID: String(process.pid),
+    TEST_RUNNER_CODUAL_RUNNER_QUIET_WAIT_MS: String(quietWaitMs),
   });
   try {
     // Under the supervisor, so the runner stops with this process even before the helper starts watching it.

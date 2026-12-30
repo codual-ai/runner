@@ -40,6 +40,19 @@ private func isRunning(_ pid: pid_t) -> Bool {
   kill(pid, 0) == 0 || errno == EPERM
 }
 
+/// Limits how long XCTest waits for the app to go quiet before and after each tap, swipe or typing, which otherwise
+/// runs to about a minute on a screen that never goes quiet, such as a live feed. XCTest has no public setting for
+/// this, so its own private setter is looked up by name; if a later Xcode drops it, the wait stays as XCTest has it.
+private func limitQuietWait(toMilliseconds milliseconds: Int) {
+  typealias SetTimeout = @convention(c) (Double) -> Void
+  // RTLD_DEFAULT, which Swift doesn't import: search every image already loaded.
+  guard let setter = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_XCTSetApplicationStateTimeout") else {
+    NSLog("CodualRunnerHelper: XCTest has no quiet-wait setting here, so its own wait is kept.")
+    return
+  }
+  unsafeBitCast(setter, to: SetTimeout.self)(Double(milliseconds) / 1000)
+}
+
 /// Serves the runner's requests against the app under exploration until it asks to stop or the process that started it
 /// is gone. Between requests it waits for as long as it takes: a tool can leave its app open for hours.
 final class CodualRunnerHelper: XCTestCase {
@@ -48,6 +61,7 @@ final class CodualRunnerHelper: XCTestCase {
     let folder = URL(fileURLWithPath: try XCTUnwrap(environment["CODUAL_RUNNER_HELPER_DIR"]))
     let app = XCUIApplication(bundleIdentifier: try XCTUnwrap(environment["CODUAL_RUNNER_BUNDLE_ID"]))
     let parent = try XCTUnwrap(pid_t(environment["CODUAL_RUNNER_PARENT_PID"] ?? ""))
+    limitQuietWait(toMilliseconds: try XCTUnwrap(Int(environment["CODUAL_RUNNER_QUIET_WAIT_MS"] ?? "")))
     var lastId = -1
     while isRunning(parent) {
       guard

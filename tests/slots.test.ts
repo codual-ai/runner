@@ -1,8 +1,9 @@
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Platform } from "../src/platform.js";
 import { runnerOn } from "../src/runner.js";
-import { fakePlatform } from "./helpers/fake-platform.js";
+import { type FakeApp, fakePlatform } from "./helpers/fake-platform.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 // Locks live under the home folder; a temporary home keeps tests off the real one.
@@ -75,5 +76,33 @@ describe("a runner with several slots", () => {
     await expect(runner.removeDevice(2, AbortSignal.abort())).rejects.toThrow();
     expect(calls).not.toContain("removeDevice");
     expect(await readdir(path.join(cacheDir, "slots"))).toEqual(["test.slot-2"]);
+  });
+
+  it("gives every slot's screen driver the runner's quiet wait, whether it opens an app or a device", async () => {
+    const { platform } = fakePlatform();
+    const quietWaits: number[] = [];
+    const watched: Platform<FakeApp> = {
+      ...platform,
+      prepareDriver: (owner, signal) => {
+        quietWaits.push(owner.quietWaitMs);
+        return platform.prepareDriver(owner, signal);
+      },
+    };
+    const runner = runnerOn(watched, {
+      name: "Test",
+      cacheDir: await tempFolder(),
+      slots: 2,
+      quietWaitMs: 500,
+    });
+    const app = await runner.openApp("/habits");
+    const device = await runner.openDevice();
+    await (await device.startDriver("ai.habits")).stop();
+    await Promise.all([app.close(), device.release()]);
+    expect(quietWaits).toEqual([500, 500]);
+  });
+
+  it("refuses a quiet wait outside 500 to 60000 ms when the runner is created", () => {
+    const { platform } = fakePlatform();
+    expect(() => runnerOn(platform, { name: "Test", quietWaitMs: 0 })).toThrow("from 500 to 60000, not 0.");
   });
 });

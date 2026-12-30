@@ -18,6 +18,12 @@ export interface RunnerOptions {
    * device the first time; releasing or closing frees the slot and keeps the device for the next run.
    */
   slots?: number | undefined;
+  /**
+   * How long, in milliseconds, the screen driver waits for the app to go quiet before and after each tap, swipe or
+   * typing: 2000 by default, from 500 to 60000. A screen that never goes quiet, such as one that keeps
+   * loading or moving, costs twice this per action; raise it for an app that needs longer to finish moving.
+   */
+  quietWaitMs?: number | undefined;
 }
 
 /** Builds apps and runs them on one tool's own devices. */
@@ -46,9 +52,9 @@ export interface Runner<App> {
 
 export function runnerOn<App>(
   platform: Platform<App>,
-  { name, cacheDir, secretVariables, model, slots: count }: RunnerOptions,
+  { name, cacheDir, secretVariables, model, slots: count, quietWaitMs }: RunnerOptions,
 ): Runner<App> {
-  const slots = slotsFor(name, cacheDir, secretVariables, model, count);
+  const slots = slotsFor(name, cacheDir, secretVariables, model, count, quietWaitMs);
   const [first] = slots;
   return {
     deviceName: first.simulatorName,

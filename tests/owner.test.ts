@@ -43,6 +43,7 @@ describe("ownerFor", () => {
       simulatorRecord: path.join(runnerCaches(), "simulators", "desktop.json"),
       slot: 1,
       slotDir: path.join(homedir(), "Library", "Caches", "codual-desktop"),
+      quietWaitMs: 2_000,
     });
     const pro = ownerFor("Desktop", "/cache", [], "iPhone 17 Pro");
     expect(pro.simulatorName).toBe("Codual Desktop iPhone 17 Pro");
@@ -79,6 +80,17 @@ describe("ownerFor", () => {
     const lookalike = ownerFor("Test", "/cache", [], "iPhone 17 Pro slot 2");
     expect(slot2.simulatorRecord).not.toBe(lookalike.simulatorRecord);
     expect(slot2.slotDir).not.toBe(ownerFor("Other", "/cache", [], undefined, 2).slotDir);
+  });
+
+  it("takes only a whole number of milliseconds from 500 to 60000 as the quiet wait", () => {
+    expect(ownerFor("Desktop", "/cache", [], undefined, 1, 500).quietWaitMs).toBe(500);
+    expect(ownerFor("Desktop", "/cache", [], undefined, 1, 60_000).quietWaitMs).toBe(60_000);
+    expect(() => ownerFor("Desktop", "/cache", [], undefined, 1, 499)).toThrow(
+      "A runner's quiet wait is a whole number of milliseconds from 500 to 60000, not 499.",
+    );
+    expect(() => ownerFor("Desktop", "/cache", [], undefined, 1, 500.5)).toThrow();
+    expect(() => ownerFor("Desktop", "/cache", [], undefined, 1, 60_001)).toThrow();
+    expect(() => ownerFor("Desktop", "/cache", [], undefined, 1, Number.NaN)).toThrow();
   });
 
   it("takes only whole slot numbers from 1 to 16", () => {

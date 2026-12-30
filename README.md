@@ -96,6 +96,11 @@ the app only.
 work it does on the way out, such as sending queued requests, can finish before you `terminate` it. On the iOS
 Simulator it opens Settings over the app.
 
+Before and after each `tap`, `tapElement`, `swipe` or `typeText`, the screen driver waits up to 2 seconds for the
+app to go quiet; on a screen that keeps moving or loading, that's about 4 seconds per action. `createRunner({ name,
+quietWaitMs })` sets the wait in milliseconds, from 500 to 60000. With an Xcode that doesn't allow setting
+it, the wait stays at Xcode's own, which can be about a minute on such a screen.
+
 Builds and the UI-test helper live in `~/Library/Caches/codual-<name>` unless you pass `cacheDir`; the lock
 always lives in `~/Library/Caches/codual-runner/locks`, so it holds whatever the cache. Every tool the runner
 starts stops with your process, even when it is killed; it needs Node.js to supervise them.

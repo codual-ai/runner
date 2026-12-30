@@ -21,6 +21,8 @@ export interface Owner {
   slot: number;
   /** Where this slot's own files live, such as the screen driver's build: the cache folder itself for slot 1. */
   slotDir: string;
+  /** How long the screen driver waits for the app to go quiet before and after each action, in milliseconds. */
+  quietWaitMs: number;
 }
 
 /** The tool's devices to choose from, in the order they are taken: slot 1 first. */
@@ -33,6 +35,12 @@ const MODEL = /^iPhone [A-Za-z0-9 ()]+$/;
 export const DEFAULT_MODEL = "iPhone 16";
 /** More devices than a Mac can run at once; a bound keeps a mistyped count from making millions. */
 const MAX_SLOTS = 16;
+/** Long enough for most screens to finish moving, short enough that a screen that never goes quiet costs little. */
+const DEFAULT_QUIET_WAIT_MS = 2_000;
+/** Much shorter waits catch screens mid-move. */
+const MIN_QUIET_WAIT_MS = 500;
+/** A minute per wait is already longer than any screen should take to go quiet. */
+const MAX_QUIET_WAIT_MS = 60_000;
 
 /**
  * What the tool `name` owns on `model` in `slot`. Names differing only in case own the same simulator, cache and
@@ -45,11 +53,13 @@ export function ownerFor(
   secretVariables: readonly string[] = [],
   model = DEFAULT_MODEL,
   slot = 1,
+  quietWaitMs = DEFAULT_QUIET_WAIT_MS,
 ): Owner {
   if (!NAME.test(name)) throw new Error(`A runner's name is letters and digits, not "${name}".`);
   if (!MODEL.test(model))
     throw new Error(`A runner's model is an iPhone, such as "iPhone 17 Pro", not "${model}".`);
   checkSlotNumber(slot, "slot");
+  checkQuietWait(quietWaitMs);
   const caches = path.join(homedir(), "Library", "Caches");
   const isDefault = model === DEFAULT_MODEL;
   const key = name.toLowerCase();
@@ -71,27 +81,36 @@ export function ownerFor(
     slot,
     // Named after the tool too, since tools may share a cache folder.
     slotDir: slot === 1 ? toolCache : path.join(toolCache, "slots", withSlotKey(key, slot)),
+    quietWaitMs,
   };
 }
 
-/** Slots 1 to `count` of the tool `name` on `model`. */
+/** Slots 1 to `count` of the tool `name` on `model`, each waiting `quietWaitMs` for the app to go quiet. */
 export function slotsFor(
   name: string,
   cacheDir: string | undefined,
   secretVariables: readonly string[] = [],
   model = DEFAULT_MODEL,
   count = 1,
+  quietWaitMs = DEFAULT_QUIET_WAIT_MS,
 ): Slots {
   checkSlotNumber(count, "number of slots");
   const others = Array.from({ length: count - 1 }, (_, index) =>
-    ownerFor(name, cacheDir, secretVariables, model, index + 2),
+    ownerFor(name, cacheDir, secretVariables, model, index + 2, quietWaitMs),
   );
-  return [ownerFor(name, cacheDir, secretVariables, model), ...others];
+  return [ownerFor(name, cacheDir, secretVariables, model, 1, quietWaitMs), ...others];
 }
 
 function checkSlotNumber(value: number, what: string): void {
   if (!Number.isInteger(value) || value < 1 || value > MAX_SLOTS)
     throw new Error(`A runner's ${what} is a whole number from 1 to ${MAX_SLOTS}, not ${value}.`);
+}
+
+function checkQuietWait(milliseconds: number): void {
+  if (!Number.isInteger(milliseconds) || milliseconds < MIN_QUIET_WAIT_MS || milliseconds > MAX_QUIET_WAIT_MS)
+    throw new Error(
+      `A runner's quiet wait is a whole number of milliseconds from ${MIN_QUIET_WAIT_MS} to ${MAX_QUIET_WAIT_MS}, not ${milliseconds}.`,
+    );
 }
 
 const wordsOf = (model: string) =>
