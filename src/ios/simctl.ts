@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import type { BuiltApp } from "../app-builder.js";
-import type { LaunchOptions } from "../device.js";
+import type { InstallableApp, LaunchOptions } from "../device.js";
 import { DEFAULT_MODEL } from "../owner.js";
 import { runTool } from "../run-tool.js";
+import { isSameFolder } from "../same-folder.js";
 import { startTool, type ToolProcess } from "../tool-process.js";
 import { readRecordedSimulator, recordSimulator } from "./simulator-record.js";
 
@@ -125,13 +125,25 @@ export async function show(udid: string, signal?: AbortSignal): Promise<void> {
   }
 }
 
-/** Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. */
-export async function install(
-  udid: string,
-  app: Pick<BuiltApp, "appPath">,
-  signal?: AbortSignal,
-): Promise<void> {
-  await simctl(["install", udid, app.appPath], signal);
+/**
+ * Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. Skips the
+ * install when that copy, found by the app's id, is the very same app.
+ */
+export async function install(udid: string, app: InstallableApp, signal?: AbortSignal): Promise<void> {
+  const installed = app.appId === undefined ? undefined : await installedApp(udid, app.appId, signal);
+  const isSame = installed !== undefined && (await isSameFolder(app.appPath, installed));
+  signal?.throwIfAborted();
+  if (!isSame) await simctl(["install", udid, app.appPath], signal);
+}
+
+/** The installed app's folder; none when the app isn't installed. */
+async function installedApp(udid: string, appId: string, signal?: AbortSignal): Promise<string | undefined> {
+  try {
+    return (await simctl(["get_app_container", udid, appId, "app"], signal)).trim();
+  } catch {
+    signal?.throwIfAborted();
+    return undefined;
+  }
 }
 
 // simctl passes a variable named SIMCTL_CHILD_<NAME> on to the app as <NAME>.

@@ -7,6 +7,9 @@ export interface LaunchOptions {
   environment?: Readonly<Record<string, string>>;
 }
 
+/** An app to install: its build, and its id on the device when known, so an unchanged one isn't reinstalled. */
+export type InstallableApp = Pick<BuiltApp, "appPath"> & Partial<Pick<BuiltApp, "appId">>;
+
 /** The tool's own device, which runs the user's app; the runner changes no other. */
 export interface Device {
   readonly id: string;
@@ -14,8 +17,8 @@ export interface Device {
   boot(signal?: AbortSignal): Promise<void>;
   /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
-  /** Installs over the copy already there, so what the app stored is kept. */
-  install(app: Pick<BuiltApp, "appPath">, signal?: AbortSignal): Promise<void>;
+  /** Installs over the copy already there, so what the app stored is kept; skips an app the same as that copy. */
+  install(app: InstallableApp, signal?: AbortSignal): Promise<void>;
   /** Launches the app, quitting a copy already running, and returns once it has started. */
   launch(appId: string, options?: LaunchOptions, signal?: AbortSignal): Promise<void>;
   /** Launches like `launch`, then passes on each line the app prints until it exits or is stopped. */
