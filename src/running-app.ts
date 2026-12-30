@@ -24,7 +24,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   readonly deviceName: string;
   /**
    * A PNG taken the moment the app launched, before it settles, which can show its launch screen; undefined when it
-   * couldn't be taken.
+   * couldn't be taken or wasn't asked for.
    */
   launchScreenshot: Uint8Array | undefined;
   /** Writes a PNG of the screen to `file`, once the screen has settled. */
@@ -49,6 +49,8 @@ export interface OpenOptions extends FindOptions, BuildOptions {
   signal?: AbortSignal;
   /** What the app is launched with. A function is called as the app is launched, so what it makes is fresh. */
   launch?: LaunchOptions | ((signal?: AbortSignal) => Promise<LaunchOptions>);
+  /** Whether to take `launchScreenshot`; true unless set. False opens the app sooner. */
+  captureLaunchScreen?: boolean | undefined;
 }
 
 /**
@@ -58,7 +60,7 @@ export async function openApp<App>(
   slots: Slots,
   platform: Platform<App>,
   folder: string,
-  { signal, launch: launchOptions, projectFolder, sourceStamp }: OpenOptions = {},
+  { signal, launch: launchOptions, projectFolder, sourceStamp, captureLaunchScreen = true }: OpenOptions = {},
 ): Promise<RunningApp<App>> {
   // Before the simulator is claimed or created, so a folder with no app costs nothing. Every slot shares the builds.
   const builder = platform.builder(slots[0]);
@@ -111,7 +113,9 @@ export async function openApp<App>(
     };
     await launch(signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
-    const launchScreenshot = await device.captureScreen(signal).catch(() => undefined);
+    const launchScreenshot = captureLaunchScreen
+      ? await device.captureScreen(signal).catch(() => undefined)
+      : undefined;
     driver = await prepared.start(device, built.appId, signal);
     const started = withTapElement(driver);
     /**

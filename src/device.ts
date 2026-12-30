@@ -13,7 +13,7 @@ export type InstallableApp = Pick<BuiltApp, "appPath"> & Partial<Pick<BuiltApp, 
 /** The tool's own device, which runs the user's app; the runner changes no other. */
 export interface Device {
   readonly id: string;
-  /** Boots it if needed and waits; fixes the status bar so screenshots only differ by screen. */
+  /** Boots it if needed and waits; tries to fix the status bar before any screen capture, so they differ by screen. */
   boot(signal?: AbortSignal): Promise<void>;
   /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;

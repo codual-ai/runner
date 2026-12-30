@@ -102,9 +102,13 @@ async function listDevices(signal?: AbortSignal) {
 
 const STATUS_BAR = ["--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100"];
 
-/** Boots the simulator if needed, waits for it, and fixes the status bar so screenshots only differ by screen. */
+/** Boots the simulator if needed, and waits for it. */
 export async function boot(udid: string, signal?: AbortSignal): Promise<void> {
   await simctl(["bootstatus", udid, "-b"], signal);
+}
+
+/** Fixes the booted simulator's status bar, so screenshots only differ by screen. */
+export async function fixStatusBar(udid: string, signal?: AbortSignal): Promise<void> {
   await simctl(["status_bar", udid, "override", ...STATUS_BAR], signal);
 }
 
