@@ -88,7 +88,13 @@ still work, and are deprecated.
 that makes them as the app is launched (for a value that must be fresh, such as a short-lived token). A folder with
 no Xcode project of its own is looked in at its `ios` folder; pass `{ projectFolder: "iosApp" }` (to `openApp`, or
 as `findApp`'s third argument) to look in another. New builds
-install over the app already there, so what it stored, such as a signed-in session, is kept.
+install over the app already there, so what it stored, such as a signed-in session, is kept; an app the same as
+the one installed isn't installed again.
+
+Pass `{ sourceStamp }` to `openApp` to skip a build: a fingerprint of everything the build reads that you may change,
+such as your code and build variables. When the last good build had the same one and its app is untouched, that app
+is used as it is. Pass `{ captureLaunchScreen: false }` to skip the picture taken right after launch. Apps that pin
+their Swift packages share one checkout of each set of versions in the cache.
 `device.launch(appId, onLine, { arguments, environment })` takes the same options; the variables are set for
 the app only.
 
