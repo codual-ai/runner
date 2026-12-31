@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { build } from "../../src/ios/build.js";
 import type { IosApp } from "../../src/ios/find-app.js";
+import type { OpenStep } from "../../src/open-steps.js";
 import { type FakeReply, fakeTools, tempFolder } from "../helpers/fake-tools.js";
 
 /** An app folder, a runner cache, and a built app where the build settings say it is. */
@@ -98,8 +99,8 @@ describe("building code that was built before", () => {
   it("reports compiling for each build it starts, and not for a build it reuses", async () => {
     const { app, owner, settings } = await setUp();
     await fakeTools([settings]);
-    const steps: string[] = [];
-    const onStep = (step: string) => steps.push(step);
+    const steps: OpenStep[] = [];
+    const onStep = (step: OpenStep) => steps.push(step);
     await build(app, owner, undefined, { sourceStamp: "code-1", onStep });
     await build(app, owner, undefined, { sourceStamp: "code-1", onStep });
     expect(steps).toEqual(["compile"]);

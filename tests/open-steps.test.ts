@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OpenStep } from "../src/open-steps.js";
-import { openApp } from "../src/running-app.js";
+import { runnerOn } from "../src/runner.js";
+import { type OpenOptions, openApp } from "../src/running-app.js";
 import { fakePlatform } from "./helpers/fake-platform.js";
 import { testOwner } from "./helpers/fake-tools.js";
 
@@ -88,5 +89,13 @@ describe("the steps of opening an app", () => {
       await running.close();
       expect(calls).toContain("launch");
     }
+  });
+
+  it("aren't reported by finding an app on its own, even when given options meant for opening it", async () => {
+    const { platform } = platformDoing(["packages"]);
+    const steps: OpenStep[] = [];
+    const options: OpenOptions = { projectFolder: "iosApp", onStep: (step) => steps.push(step) };
+    await runnerOn(platform, { name: "Test" }).findApp("/habits", undefined, options);
+    expect(steps).toEqual([]);
   });
 });

@@ -59,7 +59,9 @@ export function runnerOn<App>(
   return {
     deviceName: first.simulatorName,
     simulatorName: first.simulatorName,
-    findApp: platform.builder(first).find,
+    // Only what `findApp` takes, so a callback among options meant for `openApp` is never called unguarded.
+    findApp: (folder, signal, options) =>
+      platform.builder(first).find(folder, signal, { projectFolder: options?.projectFolder }),
     openDevice: (signal) => openDevice(slots, platform, signal),
     openSimulator: (signal) => openDevice(slots, platform, signal),
     openApp: (folder, options) => openApp(slots, platform, folder, options),

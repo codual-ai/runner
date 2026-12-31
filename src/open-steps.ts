@@ -1,15 +1,16 @@
 /**
  * A step of opening an app, reported as it starts, in this order: `packages` (getting the app's packages), `compile`
  * (building the app), `install` (putting it on the device), `open` (launching it). A step that isn't needed is
- * skipped and never reported: packages already checked out, or fetched as part of the build; a build reused for the
- * same `sourceStamp`; an app the same as the one installed. So a run reports from one to four steps, always `open`.
+ * skipped and never reported: packages already checked out, or fetched as part of the build; an app found before,
+ * so not looked up again; a build reused for the same `sourceStamp`; an app the same as the one installed. So a run
+ * that opens the app reports from one to four steps, ending with `open`; one that fails stops reporting there.
  */
 export type OpenStep = "packages" | "compile" | "install" | "open";
 
 export interface StepOptions {
   /**
-   * Called as each step starts, to show how far the run has got. It can't slow or break the run: what it throws,
-   * or the promise it returns rejects with, is ignored.
+   * Called as each step starts, to show how far the run has got; the run waits for nothing it returns. What it
+   * throws, or the promise it returns rejects with, is ignored, so it never breaks the run.
    */
   onStep?: ((step: OpenStep) => void) | undefined;
 }
