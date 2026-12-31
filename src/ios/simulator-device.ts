@@ -27,7 +27,7 @@ export async function ownSimulatorDevice(
       statusBarFixed = Promise.all([statusBarFixed, fixing]).then(() => undefined);
     },
     show: (signal) => simctl.show(udid, signal),
-    install: (app, signal) => simctl.install(udid, app, signal),
+    install: (app, signal, onInstalling) => simctl.install(udid, app, signal, onInstalling),
     launch: (appId, options, signal) => simctl.launch(udid, appId, signal, options),
     launchWithOutput: (appId, onLine, options) => simctl.launchWithOutput(udid, appId, onLine, options),
     sendToBackground: (signal) => simctl.sendToBackground(udid, signal),

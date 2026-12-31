@@ -6,6 +6,7 @@ import { targetArgs } from "../../src/ios/build.js";
 import { findApp, type IosApp } from "../../src/ios/find-app.js";
 import { sharedPackagesFolder, withPackagesIn } from "../../src/ios/packages.js";
 import { xcodeBuilder } from "../../src/ios/xcode-builder.js";
+import type { OpenStep } from "../../src/open-steps.js";
 import { fakeTools, SCHEME_REPLIES, tempFolder } from "../helpers/fake-tools.js";
 
 /** An app folder, new unless given, whose project pins `pins`. */
@@ -125,5 +126,32 @@ describe("a shared packages folder", () => {
     const { checkOut, mostAtOnce } = countingCheckOuts();
     await Promise.all([withPackagesIn(folder, checkOut), withPackagesIn(folder, checkOut)]);
     expect(mostAtOnce()).toBe(1);
+  });
+
+  it("reports checking out only while it isn't filled, once for checkouts that waited their turn", async () => {
+    const folder = path.join(await tempFolder(), "v1");
+    const { checkOut } = countingCheckOuts();
+    let reports = 0;
+    const onCheckingOut = () => {
+      reports += 1;
+    };
+    await Promise.all([
+      withPackagesIn(folder, checkOut, undefined, onCheckingOut),
+      withPackagesIn(folder, checkOut, undefined, onCheckingOut),
+    ]);
+    expect(reports).toBe(1);
+    await withPackagesIn(folder, checkOut, undefined, onCheckingOut);
+    expect(reports).toBe(1);
+  });
+
+  it("is reported as getting packages when finding an app checks them out, and not when they're there", async () => {
+    const folder = await appPinning("v1");
+    await fakeTools(SCHEME_REPLIES);
+    const packagesRoot = await tempFolder();
+    const steps: OpenStep[] = [];
+    const onStep = (step: OpenStep) => steps.push(step);
+    await findApp(folder, undefined, { onStep }, process.env, packagesRoot);
+    await findApp(folder, undefined, { onStep }, process.env, packagesRoot);
+    expect(steps).toEqual(["packages"]);
   });
 });

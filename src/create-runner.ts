@@ -21,4 +21,4 @@ export function createRunner(options: RunnerOptions): Runner {
 
 /** @deprecated Use `runner.findApp(folder)`. */
 export const findApp = (folder: string, signal?: AbortSignal, options?: FindOptions): Promise<IosApp> =>
-  findIosApp(folder, signal, options);
+  findIosApp(folder, signal, { projectFolder: options?.projectFolder });

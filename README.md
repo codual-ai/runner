@@ -95,6 +95,9 @@ Pass `{ sourceStamp }` to `openApp` to skip a build: a fingerprint of everything
 such as your code and build variables. When the last good build had the same one and its app is untouched, that app
 is used as it is. Pass `{ captureLaunchScreen: false }` to skip the picture taken right after launch. Apps that pin
 their Swift packages share one checkout of each set of versions in the cache.
+Pass `{ onStep }` to hear each step as it starts, to show progress: `"packages"`, `"compile"`, `"install"`, then
+`"open"`. A step that isn't needed, such as a build skipped for the same `sourceStamp`, isn't reported, so a run
+that opens the app reports from one to four steps. What the callback throws, or its promise rejects with, is ignored.
 `device.launch(appId, onLine, { arguments, environment })` takes the same options; the variables are set for
 the app only.
 

@@ -3,6 +3,7 @@ import type { LaunchOptions } from "./device.js";
 import type { DeviceInput } from "./device-input.js";
 import { type Gestures, gesturesOn } from "./gestures.js";
 import { claimDevice, writeSettledScreenshot } from "./open-device.js";
+import { type StepOptions, safeOnStep } from "./open-steps.js";
 import type { Slots } from "./owner.js";
 import type { Platform } from "./platform.js";
 import { runOnce } from "./run-once.js";
@@ -44,7 +45,7 @@ export interface RunningApp<App> extends Omit<Helper, "stop">, Gestures {
   close(): Promise<void>;
 }
 
-export interface OpenOptions extends FindOptions, BuildOptions {
+export interface OpenOptions extends FindOptions, BuildOptions, StepOptions {
   /** Stops whatever step is running; the simulator is then shut down. */
   signal?: AbortSignal;
   /** What the app is launched with. A function is called as the app is launched, so what it makes is fresh. */
@@ -60,11 +61,19 @@ export async function openApp<App>(
   slots: Slots,
   platform: Platform<App>,
   folder: string,
-  { signal, launch: launchOptions, projectFolder, sourceStamp, captureLaunchScreen = true }: OpenOptions = {},
+  {
+    signal,
+    launch: launchOptions,
+    projectFolder,
+    sourceStamp,
+    captureLaunchScreen = true,
+    onStep: callersOnStep,
+  }: OpenOptions = {},
 ): Promise<RunningApp<App>> {
+  const onStep = safeOnStep(callersOnStep);
   // Before the simulator is claimed or created, so a folder with no app costs nothing. Every slot shares the builds.
   const builder = platform.builder(slots[0]);
-  const app = await builder.find(folder, signal, { projectFolder });
+  const app = await builder.find(folder, signal, { projectFolder, onStep });
   const device = await claimDevice(slots, platform, signal);
   const { owner } = device;
   const shutDownAndRelease = async () => {
@@ -100,17 +109,18 @@ export async function openApp<App>(
   });
   try {
     const [built, prepared] = await bothBuilt(
-      builder.build(app, signal, { sourceStamp }),
+      builder.build(app, signal, { sourceStamp, onStep }),
       platform.prepareDriver(owner, signal),
     );
     await device.boot(signal);
-    await device.install(built, signal);
+    await device.install(built, signal, onStep && (() => onStep("install")));
     const launch = async (launchSignal?: AbortSignal) => {
       whileOpen();
       const options = typeof launchOptions === "function" ? await launchOptions(launchSignal) : launchOptions;
       whileOpen();
       await device.launch(built.appId, options, launchSignal);
     };
+    onStep?.("open");
     await launch(signal);
     // Before the helper starts, which takes long enough for a launch screen to be gone.
     const launchScreenshot = captureLaunchScreen

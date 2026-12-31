@@ -55,16 +55,22 @@ const pinsFile = ({ kind, path: containerPath }: SchemeContainer) =>
     ? path.join(containerPath, "project.xcworkspace", "xcshareddata", "swiftpm", "Package.resolved")
     : path.join(containerPath, "xcshareddata", "swiftpm", "Package.resolved");
 
-/** Runs `checkOut`, which checks packages out into `folder`: one at a time until one has filled it, then freely. */
+/**
+ * Runs `checkOut`, which checks packages out into `folder`: one at a time until one has filled it, then freely.
+ * Calls `onCheckingOut` as a checkout into a folder not yet filled starts.
+ */
 export async function withPackagesIn<T>(
   folder: string,
   checkOut: () => Promise<T>,
   signal?: AbortSignal,
+  onCheckingOut?: () => void,
 ): Promise<T> {
   if (await isReady(folder)) return checkOut();
   await mkdir(folder, { recursive: true });
   const release = await waitForLock(path.join(folder, LOCK_FILE), signal);
   try {
+    // Another checkout may have filled it while this one waited.
+    if (onCheckingOut !== undefined && !(await isReady(folder))) onCheckingOut();
     const result = await checkOut();
     await writeFile(path.join(folder, READY_FILE), "");
     return result;

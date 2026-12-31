@@ -4,6 +4,14 @@ All notable changes to `@codual/runner` are listed here, newest first. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `openApp(folder, { onStep })` reports each step of opening the app as it starts: `packages`, `compile`, `install`
+  and `open`. Steps that are skipped aren't reported. The `OpenStep` and `StepOptions` types are exported, and
+  `Device.install` takes an optional callback for when an install starts.
+
 ## 0.12.0 - 2026-12-30
 
 ### Added
