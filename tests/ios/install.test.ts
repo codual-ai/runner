@@ -45,4 +45,20 @@ describe("installing on the runner's simulator", () => {
     await install("MINE", { appPath });
     expect(await calls()).toEqual([["xcrun", "simctl", "install", "MINE", appPath]]);
   });
+
+  it("says when an install starts, and never for one it skips", async () => {
+    const appPath = await builtApp();
+    const installed = path.join(await tempFolder(), "Habits.app");
+    await cp(appPath, installed, { recursive: true });
+    let starts = 0;
+    const onInstalling = () => {
+      starts += 1;
+    };
+    await fakeTools([containerReply(installed)]);
+    await install("MINE", { appPath, appId: "ai.habits" }, undefined, onInstalling);
+    expect(starts).toBe(0);
+    await fakeTools([containerReply(undefined)]);
+    await install("MINE", { appPath, appId: "ai.habits" }, undefined, onInstalling);
+    expect(starts).toBe(1);
+  });
 });

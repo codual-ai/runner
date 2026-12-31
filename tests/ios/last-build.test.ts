@@ -94,4 +94,16 @@ describe("building code that was built before", () => {
     await build(app, owner, undefined, { sourceStamp: "code-1" });
     expect(builds(await calls())).toBe(1);
   });
+
+  it("reports compiling for each build it starts, and not for a build it reuses", async () => {
+    const { app, owner, settings } = await setUp();
+    await fakeTools([settings]);
+    const steps: string[] = [];
+    const onStep = (step: string) => steps.push(step);
+    await build(app, owner, undefined, { sourceStamp: "code-1", onStep });
+    await build(app, owner, undefined, { sourceStamp: "code-1", onStep });
+    expect(steps).toEqual(["compile"]);
+    await build(app, owner, undefined, { sourceStamp: "code-2", onStep });
+    expect(steps).toEqual(["compile", "compile"]);
+  });
 });

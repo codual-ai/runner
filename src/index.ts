@@ -11,6 +11,7 @@ export type { Device, LaunchOptions } from "./device.js";
 export type { DeviceInput, PressPhase, ScreenFraction, TouchPhase } from "./device-input.js";
 export type { Gestures, KeyName } from "./gestures.js";
 export type { IosApp } from "./ios/find-app.js";
+export type { OpenStep, StepOptions } from "./open-steps.js";
 export type { Owner } from "./owner.js";
 export type { Platform } from "./platform.js";
 export { adviseOnXcode } from "./run-tool.js";

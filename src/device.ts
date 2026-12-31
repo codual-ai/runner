@@ -17,8 +17,11 @@ export interface Device {
   boot(signal?: AbortSignal): Promise<void>;
   /** Brings it up on the user's screen, so a user can watch or try the app by hand. */
   show(signal?: AbortSignal): Promise<void>;
-  /** Installs over the copy already there, so what the app stored is kept; skips an app the same as that copy. */
-  install(app: InstallableApp, signal?: AbortSignal): Promise<void>;
+  /**
+   * Installs over the copy already there, so what the app stored is kept; skips an app the same as that copy.
+   * Calls `onInstalling` once an install starts, never when it's skipped.
+   */
+  install(app: InstallableApp, signal?: AbortSignal, onInstalling?: () => void): Promise<void>;
   /** Launches the app, quitting a copy already running, and returns once it has started. */
   launch(appId: string, options?: LaunchOptions, signal?: AbortSignal): Promise<void>;
   /** Launches like `launch`, then passes on each line the app prints until it exits or is stopped. */

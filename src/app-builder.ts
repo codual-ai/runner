@@ -1,3 +1,5 @@
+import type { StepOptions } from "./open-steps.js";
+
 /** The app built for a device: where its build is, and the app's id. */
 export interface BuiltApp {
   appPath: string;
@@ -26,8 +28,11 @@ export interface BuildOptions {
 
 /** Finds the app in a folder and builds it for the runner's device. */
 export interface AppBuilder<App> {
-  /** The app in `folder`, or in its project folder; fails with a plain message when there is none, or several. */
-  find(folder: string, signal?: AbortSignal, options?: FindOptions): Promise<App>;
-  /** Builds it into the runner's cache, so the next build is incremental. */
-  build(app: App, signal?: AbortSignal, options?: BuildOptions): Promise<BuiltApp>;
+  /**
+   * The app in `folder`, or in its project folder; fails with a plain message when there is none, or several.
+   * Reports `packages` when it starts checking the app's packages out.
+   */
+  find(folder: string, signal?: AbortSignal, options?: FindOptions & StepOptions): Promise<App>;
+  /** Builds it into the runner's cache, so the next build is incremental; reports `compile` when a build starts. */
+  build(app: App, signal?: AbortSignal, options?: BuildOptions & StepOptions): Promise<BuiltApp>;
 }

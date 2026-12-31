@@ -126,4 +126,31 @@ describe("a shared packages folder", () => {
     await Promise.all([withPackagesIn(folder, checkOut), withPackagesIn(folder, checkOut)]);
     expect(mostAtOnce()).toBe(1);
   });
+
+  it("reports checking out only while it isn't filled, once for checkouts that waited their turn", async () => {
+    const folder = path.join(await tempFolder(), "v1");
+    const { checkOut } = countingCheckOuts();
+    let reports = 0;
+    const onCheckingOut = () => {
+      reports += 1;
+    };
+    await Promise.all([
+      withPackagesIn(folder, checkOut, undefined, onCheckingOut),
+      withPackagesIn(folder, checkOut, undefined, onCheckingOut),
+    ]);
+    expect(reports).toBe(1);
+    await withPackagesIn(folder, checkOut, undefined, onCheckingOut);
+    expect(reports).toBe(1);
+  });
+
+  it("is reported as getting packages when finding an app checks them out, and not when they're there", async () => {
+    const folder = await appPinning("v1");
+    await fakeTools(SCHEME_REPLIES);
+    const packagesRoot = await tempFolder();
+    const steps: string[] = [];
+    const onStep = (step: string) => steps.push(step);
+    await findApp(folder, undefined, { onStep }, process.env, packagesRoot);
+    await findApp(folder, undefined, { onStep }, process.env, packagesRoot);
+    expect(steps).toEqual(["packages"]);
+  });
 });

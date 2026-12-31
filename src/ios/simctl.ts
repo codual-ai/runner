@@ -131,13 +131,20 @@ export async function show(udid: string, signal?: AbortSignal): Promise<void> {
 
 /**
  * Installs over the copy already there, so what the app stored (a signed-in session in Keychain) is kept. Skips the
- * install when that copy, found by the app's id, is the very same app.
+ * install when that copy, found by the app's id, is the very same app. Calls `onInstalling` once an install starts.
  */
-export async function install(udid: string, app: InstallableApp, signal?: AbortSignal): Promise<void> {
+export async function install(
+  udid: string,
+  app: InstallableApp,
+  signal?: AbortSignal,
+  onInstalling?: () => void,
+): Promise<void> {
   const installed = app.appId === undefined ? undefined : await installedApp(udid, app.appId, signal);
   const isSame = installed !== undefined && (await isSameFolder(app.appPath, installed));
   signal?.throwIfAborted();
-  if (!isSame) await simctl(["install", udid, app.appPath], signal);
+  if (isSame) return;
+  onInstalling?.();
+  await simctl(["install", udid, app.appPath], signal);
 }
 
 /** The installed app's folder; none when the app isn't installed. */

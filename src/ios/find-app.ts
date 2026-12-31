@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { FindOptions } from "../app-builder.js";
 import { hasCode } from "../has-code.js";
+import type { StepOptions } from "../open-steps.js";
 import { runTool } from "../run-tool.js";
 import { packagesArgs, sharedPackagesFolder, withPackagesIn } from "./packages.js";
 import { pickScheme, type SchemeContainer, simulatorCheck } from "./pick-scheme.js";
@@ -30,18 +31,18 @@ export const DEFAULT_PROJECT_FOLDER = "ios";
  * When `folder` has neither, looks in its project folder, `ios` unless given; `folder` stays the app's. Fails for a
  * project folder outside `folder`. Xcode reads the schemes' build settings with `environment`, or with this process's
  * own. Given `packagesRoot`, an app that pins its Swift packages keeps them in a folder there shared with every app
- * pinning the same versions.
+ * pinning the same versions, reporting `packages` as it starts checking them out there.
  */
 export async function findApp(
   folder: string,
   signal?: AbortSignal,
-  { projectFolder = DEFAULT_PROJECT_FOLDER }: FindOptions = {},
+  { projectFolder = DEFAULT_PROJECT_FOLDER, onStep }: FindOptions & StepOptions = {},
   environment: NodeJS.ProcessEnv = process.env,
   packagesRoot?: string,
 ): Promise<IosApp> {
   const container = await findContainer(folder, projectFolderIn(folder, projectFolder));
   const shared = packagesRoot === undefined ? undefined : await sharedPackagesFolder(packagesRoot, container);
-  const { packages, listText } = await listSchemes(container, shared, signal);
+  const { packages, listText } = await listSchemes(container, shared, signal, onStep);
   const listed = listSchema.parse(JSON.parse(listText));
   const schemes = "project" in listed ? listed.project.schemes : listed.workspace.schemes;
   const scheme = await pickScheme(
@@ -56,12 +57,21 @@ export async function findApp(
  * The container's schemes, listed with its packages checked out in `shared` when given. When that fails, such as for
  * pins that don't match a package just added, the packages stay in the build folder.
  */
-async function listSchemes(container: SchemeContainer, shared: string | undefined, signal?: AbortSignal) {
+async function listSchemes(
+  container: SchemeContainer,
+  shared: string | undefined,
+  signal?: AbortSignal,
+  onStep?: StepOptions["onStep"],
+) {
   const list = (packages: string | undefined) =>
     runTool("xcodebuild", [...listArgs(container), ...packagesArgs(packages)], LIST_TIMEOUT_MS, signal);
   if (shared === undefined) return { packages: undefined, listText: await list(undefined) };
+  const onCheckingOut = onStep && (() => onStep("packages"));
   try {
-    return { packages: shared, listText: await withPackagesIn(shared, () => list(shared), signal) };
+    return {
+      packages: shared,
+      listText: await withPackagesIn(shared, () => list(shared), signal, onCheckingOut),
+    };
   } catch {
     // Any other failure, such as no network, fails again here and says why.
     signal?.throwIfAborted();

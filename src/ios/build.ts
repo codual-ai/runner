@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { BuildOptions, BuiltApp } from "../app-builder.js";
 import { environmentWithout } from "../environment.js";
 import { waitForLock } from "../lock.js";
+import type { StepOptions } from "../open-steps.js";
 import type { Owner } from "../owner.js";
 import { runTool } from "../run-tool.js";
 import type { IosApp } from "./find-app.js";
@@ -31,13 +32,14 @@ const settingsSchema = z.array(
 /**
  * Builds the app for the simulator into its own folder in the owner's cache, kept so the next build is incremental.
  * Its build scripts see this process's environment, apart from the owner's secret variables. With `sourceStamp`, the
- * last good build's app is used again when it had the same stamp and arguments and is untouched since.
+ * last good build's app is used again when it had the same stamp and arguments and is untouched since. Reports
+ * `compile` as a build starts, once any other build in the folder has finished; never when the last one is reused.
  */
 export async function build(
   app: IosApp,
   { cacheDir, secretVariables }: Pick<Owner, "cacheDir" | "secretVariables">,
   signal?: AbortSignal,
-  { sourceStamp }: BuildOptions = {},
+  { sourceStamp, onStep }: BuildOptions & StepOptions = {},
 ): Promise<BuiltApp> {
   const derivedData = derivedDataFor(cacheDir, app.folder);
   const target = targetArgs(app, derivedData);
@@ -48,6 +50,7 @@ export async function build(
     const reused = key === undefined ? undefined : await reusableBuild(derivedData, key);
     if (reused !== undefined) return reused;
     await forgetLastBuild(derivedData);
+    onStep?.("compile");
     const built = await buildAndRead(target, environmentWithout(secretVariables), signal);
     if (key !== undefined) await recordLastBuild(derivedData, key, built);
     return built;
